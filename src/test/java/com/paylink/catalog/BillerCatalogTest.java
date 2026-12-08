@@ -17,4 +17,23 @@ class BillerCatalogTest {
 
         assertThat(result).contains(electroCo);
     }
+
+    @Test
+    void findActiveBillerReturnsEmptyWhenBillerIsDisabled() {
+        Biller aquaCo = new Biller("AQUACO", "AquaCo", false);
+        BillerCatalog catalog = new BillerCatalog(List.of(aquaCo));
+
+        Optional<Biller> result = catalog.findActiveBiller("AQUACO");
+
+        assertThat(result).isEmpty();
+    }
+
+    @Test
+    void findActiveBillerReturnsEmptyWhenCodeIsUnknown() {
+        BillerCatalog catalog = new BillerCatalog(List.of());
+
+        Optional<Biller> result = catalog.findActiveBiller("UNKNOWN");
+
+        assertThat(result).isEmpty();
+    }
 }

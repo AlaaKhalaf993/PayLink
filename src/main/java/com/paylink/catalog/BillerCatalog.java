@@ -19,4 +19,8 @@ public class BillerCatalog {
                 .filter(biller -> biller.code().equals(code))
                 .findFirst();
     }
+    
+    public Optional<Biller> findActiveBiller(String code) {
+        return findBiller(code).filter(Biller::active);
+    }
 }

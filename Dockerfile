@@ -10,8 +10,8 @@ RUN chmod +x mvnw
 
 COPY src ./src
 
-# Build the application and run tests
-RUN ./mvnw -B clean verify
+# Tests already run in CI; build the jar only
+RUN ./mvnw -B clean package -DskipTests -Dcheckstyle.skip=true
 
 # Runtime stage
 FROM eclipse-temurin:21-jre

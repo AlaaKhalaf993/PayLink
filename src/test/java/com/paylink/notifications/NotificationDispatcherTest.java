@@ -19,4 +19,16 @@ public class NotificationDispatcherTest {
         assertThat(notification.status()).isEqualTo(NotificationStatus.UNDELIVERED);
         assertThat(notification.attempts()).isEqualTo(4);
     }
+
+     @Test
+    void marksNotificationSentOnFirstAttemptWhenProviderWorks() {
+        NotificationDispatcher dispatcher = new NotificationDispatcher(notification -> { });
+        Notification notification = new Notification(
+                NotificationChannel.SMS, "+20 100 000 0000", "Payment completed");
+
+        dispatcher.deliver(notification);
+
+        assertThat(notification.status()).isEqualTo(NotificationStatus.SENT);
+        assertThat(notification.attempts()).isEqualTo(1);
+    }
 }

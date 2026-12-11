@@ -11,7 +11,6 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.time.Duration;
-import java.util.Optional;
 
 /**
  * Adapter for AquaCo (water bills): SOAP-style XML over HTTP.
@@ -39,15 +38,10 @@ public class AquaCoAdapter implements BillerAdapter {
 
     @Override
     public BillerOutcome pay(BillerPayment payment) {
-        String body = "<PayRequest>"
-                + "<Reference>" + escape(payment.reference().value()) + "</Reference>"
-                + "<AccountNumber>" + escape(payment.billerAccountRef()) + "</AccountNumber>"
-                + "<Amount>" + escape(payment.amount().amount().toPlainString()) + "</Amount>"
-                + "</PayRequest>";
         HttpRequest request = HttpRequest.newBuilder(URI.create(baseUrl + "/pay"))
                 .timeout(timeout)
                 .header("Content-Type", "text/xml")
-                .POST(HttpRequest.BodyPublishers.ofString(body))
+                .POST(HttpRequest.BodyPublishers.ofString(AquaCoXml.payRequest(payment)))
                 .build();
         try {
             HttpResponse<String> response =
@@ -55,7 +49,7 @@ public class AquaCoAdapter implements BillerAdapter {
             if (response.statusCode() != HTTP_OK) {
                 return BillerOutcome.UNKNOWN;
             }
-            return resultCode(response.body())
+            return AquaCoXml.resultCode(response.body())
                     .map(code -> SUCCESS_CODE.equals(code)
                             ? BillerOutcome.CONFIRMED
                             : BillerOutcome.REFUSED)
@@ -66,24 +60,5 @@ public class AquaCoAdapter implements BillerAdapter {
             Thread.currentThread().interrupt();
             return BillerOutcome.UNKNOWN;
         }
-    }
-
-    private static String escape(String value) {
-        return value
-                .replace("&", "&amp;")
-                .replace("<", "&lt;")
-                .replace(">", "&gt;")
-                .replace("\"", "&quot;")
-                .replace("'", "&apos;");
-    }
-
-    private static Optional<String> resultCode(String xml) {
-        String open = "<ResultCode>";
-        int start = xml.indexOf(open);
-        int end = xml.indexOf("</ResultCode>");
-        if (start < 0 || end < start) {
-            return Optional.empty();
-        }
-        return Optional.of(xml.substring(start + open.length(), end).trim());
     }
 }

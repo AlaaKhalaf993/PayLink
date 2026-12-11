@@ -11,13 +11,17 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.time.Duration;
+import java.util.Optional;
 
 /**
  * Adapter for AquaCo (water bills): SOAP-style XML over HTTP.
+ * If AquaCo's answer cannot be trusted (timeout, network error, HTTP error,
+ * unreadable XML) the payment is UNKNOWN, because AquaCo may have received it.
  */
 public class AquaCoAdapter implements BillerAdapter {
 
     private static final String SUCCESS_CODE = "00";
+    private static final int HTTP_OK = 200;
 
     private final String baseUrl;
     private final Duration timeout;
@@ -48,23 +52,29 @@ public class AquaCoAdapter implements BillerAdapter {
         try {
             HttpResponse<String> response =
                     http.send(request, HttpResponse.BodyHandlers.ofString());
-            String code = resultCode(response.body());
-            return SUCCESS_CODE.equals(code) ? BillerOutcome.CONFIRMED : BillerOutcome.REFUSED;
+            if (response.statusCode() != HTTP_OK) {
+                return BillerOutcome.UNKNOWN;
+            }
+            return resultCode(response.body())
+                    .map(code -> SUCCESS_CODE.equals(code)
+                            ? BillerOutcome.CONFIRMED
+                            : BillerOutcome.REFUSED)
+                    .orElse(BillerOutcome.UNKNOWN);
         } catch (IOException e) {
-            throw new IllegalStateException("AquaCo call failed", e);
+            return BillerOutcome.UNKNOWN;
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
-            throw new IllegalStateException("AquaCo call interrupted", e);
+            return BillerOutcome.UNKNOWN;
         }
     }
 
-    private static String resultCode(String xml) {
+    private static Optional<String> resultCode(String xml) {
         String open = "<ResultCode>";
         int start = xml.indexOf(open);
         int end = xml.indexOf("</ResultCode>");
-        if (start < 0 || end < 0) {
-            throw new IllegalStateException("AquaCo response has no ResultCode");
+        if (start < 0 || end < start) {
+            return Optional.empty();
         }
-        return xml.substring(start + open.length(), end).trim();
+        return Optional.of(xml.substring(start + open.length(), end).trim());
     }
 }

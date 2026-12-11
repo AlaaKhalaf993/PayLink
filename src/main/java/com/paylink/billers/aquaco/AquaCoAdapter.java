@@ -40,9 +40,9 @@ public class AquaCoAdapter implements BillerAdapter {
     @Override
     public BillerOutcome pay(BillerPayment payment) {
         String body = "<PayRequest>"
-                + "<Reference>" + payment.reference().value() + "</Reference>"
-                + "<AccountNumber>" + payment.billerAccountRef() + "</AccountNumber>"
-                + "<Amount>" + payment.amount().amount().toPlainString() + "</Amount>"
+                + "<Reference>" + escape(payment.reference().value()) + "</Reference>"
+                + "<AccountNumber>" + escape(payment.billerAccountRef()) + "</AccountNumber>"
+                + "<Amount>" + escape(payment.amount().amount().toPlainString()) + "</Amount>"
                 + "</PayRequest>";
         HttpRequest request = HttpRequest.newBuilder(URI.create(baseUrl + "/pay"))
                 .timeout(timeout)
@@ -66,6 +66,15 @@ public class AquaCoAdapter implements BillerAdapter {
             Thread.currentThread().interrupt();
             return BillerOutcome.UNKNOWN;
         }
+    }
+
+    private static String escape(String value) {
+        return value
+                .replace("&", "&amp;")
+                .replace("<", "&lt;")
+                .replace(">", "&gt;")
+                .replace("\"", "&quot;")
+                .replace("'", "&apos;");
     }
 
     private static Optional<String> resultCode(String xml) {

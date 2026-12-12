@@ -1,8 +1,10 @@
 package com.paylink.billers.electroco;
 import java.util.Optional;
 
+import java.util.Optional;
+
 /**
- * The status values ElectroCo v1 puts in its answers.
+ * The result values ElectroCo v2 puts in its answers.
  */
 enum ElectroCoStatus {
     OK,

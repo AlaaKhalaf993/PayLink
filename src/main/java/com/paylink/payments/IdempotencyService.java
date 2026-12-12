@@ -3,7 +3,6 @@ package com.paylink.payments;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
-import java.util.Optional;
 import java.util.UUID;
 import java.util.function.Supplier;
 
@@ -24,23 +23,18 @@ public class IdempotencyService {
     /** Runs the action once per (account, key) and replays its response afterwards. */
     public String execute(UUID accountId, String key, String requestHash, Supplier<String> action) {
         Instant now = clock.instant();
-        Optional<IdempotencyRecord> existing = store.find(accountId, key);
-        if (existing.isPresent() && !existing.get().expiresAt().isAfter(now)) {
-            store.release(accountId, key);
-            existing = Optional.empty();
-        }
-        if (existing.isPresent()) {
-            return replay(existing.get(), requestHash);
-        }
-
         IdempotencyRecord fresh =
                 new IdempotencyRecord(accountId, key, requestHash, null, now.plus(timeToLive));
-        if (!store.reserve(fresh)) {
-            IdempotencyRecord winner = store.find(accountId, key)
-                    .orElseThrow(() -> new IdempotencyInProgressException(key));
-            return replay(winner, requestHash);
-        }
 
+        if (!store.reserve(fresh, now)) {
+            IdempotencyRecord existing = store.find(accountId, key)
+                    .orElseThrow(() -> new IdempotencyInProgressException(key));
+            return replay(existing, requestHash);
+        }
+        return runAndStore(accountId, key, action);
+    }
+
+    private String runAndStore(UUID accountId, String key, Supplier<String> action) {
         try {
             String response = action.get();
             store.complete(accountId, key, response);

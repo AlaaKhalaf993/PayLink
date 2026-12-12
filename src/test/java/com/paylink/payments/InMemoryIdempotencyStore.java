@@ -1,5 +1,6 @@
 package com.paylink.payments;
 
+import java.time.Instant;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
@@ -20,8 +21,16 @@ class InMemoryIdempotencyStore implements IdempotencyStore {
     }
 
     @Override
-    public boolean reserve(IdempotencyRecord record) {
-        return records.putIfAbsent(id(record.accountId(), record.key()), record) == null;
+    public boolean reserve(IdempotencyRecord record, Instant now) {
+        boolean[] won = {false};
+        records.compute(id(record.accountId(), record.key()), (id, old) -> {
+            if (old == null || !old.expiresAt().isAfter(now)) {
+                won[0] = true;
+                return record;
+            }
+            return old;
+        });
+        return won[0];
     }
 
     @Override

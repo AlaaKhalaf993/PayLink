@@ -29,10 +29,10 @@ final class TopUpNetJson {
      * The status field of an answer, or empty when the answer is not valid
      * JSON or has no status.
      */
-    static Optional<String> status(String json) {
+    static Optional<TopUpNetStatus> status(String json) {
         try {
             return MAPPER.readTree(json).path("status").asStringOpt()
-                    .filter(value -> !value.isBlank());
+                    .flatMap(TopUpNetStatus::parse);
         } catch (JacksonException e) {
             return Optional.empty();
         }

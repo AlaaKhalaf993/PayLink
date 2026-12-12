@@ -15,10 +15,13 @@ import java.time.Duration;
 /**
  * Adapter for TopUpNet (mobile top-up): REST and JSON, asynchronous.
  * ACCEPTED means the result will come later by callback, so it is PENDING.
+ * Only ACCEPTED and REJECTED are trusted answers; anything else (timeout,
+ * network error, HTTP error, unreadable JSON, unknown status) is UNKNOWN,
+ * because TopUpNet may have received the payment.
  */
 public class TopUpNetAdapter implements BillerAdapter {
 
-    private static final String ACCEPTED = "ACCEPTED";
+    private static final int HTTP_OK = 200;
 
     private final String baseUrl;
     private final Duration timeout;
@@ -44,14 +47,24 @@ public class TopUpNetAdapter implements BillerAdapter {
         try {
             HttpResponse<String> response =
                     http.send(request, HttpResponse.BodyHandlers.ofString());
-            String status = TopUpNetJson.status(response.body())
-                    .orElseThrow(() -> new IllegalStateException("TopUpNet answer has no status"));
-            return ACCEPTED.equals(status) ? BillerOutcome.PENDING : BillerOutcome.REFUSED;
+            if (response.statusCode() != HTTP_OK) {
+                return BillerOutcome.UNKNOWN;
+            }
+            return TopUpNetJson.status(response.body())
+                    .map(TopUpNetAdapter::outcomeOf)
+                    .orElse(BillerOutcome.UNKNOWN);
         } catch (IOException e) {
-            throw new IllegalStateException("TopUpNet call failed", e);
+            return BillerOutcome.UNKNOWN;
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
-            throw new IllegalStateException("TopUpNet call interrupted", e);
+            return BillerOutcome.UNKNOWN;
         }
+    }
+
+    private static BillerOutcome outcomeOf(TopUpNetStatus status) {
+        return switch (status) {
+            case ACCEPTED -> BillerOutcome.PENDING;
+            case REJECTED -> BillerOutcome.REFUSED;
+        };
     }
 }

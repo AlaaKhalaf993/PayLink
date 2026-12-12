@@ -39,14 +39,9 @@ public class TopUpNetAdapter implements BillerAdapter {
 
     @Override
     public BillerOutcome pay(BillerPayment payment) {
-        HttpRequest request = HttpRequest.newBuilder(URI.create(baseUrl + "/topup"))
-                .timeout(timeout)
-                .header("Content-Type", "application/json")
-                .POST(HttpRequest.BodyPublishers.ofString(TopUpNetJson.topUpRequest(payment)))
-                .build();
         try {
             HttpResponse<String> response =
-                    http.send(request, HttpResponse.BodyHandlers.ofString());
+                    postJson("/topup", TopUpNetJson.topUpRequest(payment));
             if (response.statusCode() != HTTP_OK) {
                 return BillerOutcome.UNKNOWN;
             }
@@ -59,6 +54,16 @@ public class TopUpNetAdapter implements BillerAdapter {
             Thread.currentThread().interrupt();
             return BillerOutcome.UNKNOWN;
         }
+    }
+
+    private HttpResponse<String> postJson(String path, String body)
+            throws IOException, InterruptedException {
+        HttpRequest request = HttpRequest.newBuilder(URI.create(baseUrl + path))
+                .timeout(timeout)
+                .header("Content-Type", "application/json")
+                .POST(HttpRequest.BodyPublishers.ofString(body))
+                .build();
+        return http.send(request, HttpResponse.BodyHandlers.ofString());
     }
 
     private static BillerOutcome outcomeOf(TopUpNetStatus status) {

@@ -2,33 +2,53 @@ package com.paylink.notifications;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.time.Duration;
 import org.junit.jupiter.api.Test;
 
-public class NotificationDispatcherTest {
-     @Test
-    void marksNotificationUndeliveredAfterThreeRetriesWhenProviderIsDown() {
-        NotificationSender downSender = notification -> {
-            throw new NotificationSendException("SMS provider is down");
-        };
-        NotificationDispatcher dispatcher = new NotificationDispatcher(downSender);
-        Notification notification = new Notification(
-                NotificationChannel.SMS, "+20 100 000 0000", "Payment completed");
+class NotificationDispatcherTest {
 
-        dispatcher.deliver(notification);
+private Notification newSms() {
+return new Notification(NotificationChannel.SMS, "+20 100 000 0000", "Payment completed");
+}
 
-        assertThat(notification.status()).isEqualTo(NotificationStatus.UNDELIVERED);
-        assertThat(notification.attempts()).isEqualTo(4);
-    }
+@Test
+void marksNotificationUndeliveredAfterThreeRetriesWhenProviderIsDown() {
+NotificationDispatcher dispatcher = new NotificationDispatcher(notification -> {
+throw new NotificationSendException("SMS provider is down");
+}, Duration.ZERO);
 
-     @Test
-    void marksNotificationSentOnFirstAttemptWhenProviderWorks() {
-        NotificationDispatcher dispatcher = new NotificationDispatcher(notification -> { });
-        Notification notification = new Notification(
-                NotificationChannel.SMS, "+20 100 000 0000", "Payment completed");
+Notification notification = newSms();
+dispatcher.deliver(notification);
 
-        dispatcher.deliver(notification);
+assertThat(notification.status()).isEqualTo(NotificationStatus.UNDELIVERED);
+assertThat(notification.attempts()).isEqualTo(4);
+assertThat(notification.retryCount()).isEqualTo(3);
+assertThat(notification.failureReason()).isEqualTo("SMS provider is down");
+}
 
-        assertThat(notification.status()).isEqualTo(NotificationStatus.SENT);
-        assertThat(notification.attempts()).isEqualTo(1);
-    }
+@Test
+void marksNotificationSentOnFirstAttemptWhenProviderWorks() {
+NotificationDispatcher dispatcher = new NotificationDispatcher(notification -> { }, Duration.ZERO);
+
+Notification notification = newSms();
+dispatcher.deliver(notification);
+
+assertThat(notification.status()).isEqualTo(NotificationStatus.SENT);
+assertThat(notification.attempts()).isEqualTo(1);
+assertThat(notification.retryCount()).isZero();
+assertThat(notification.failureReason()).isNull();
+}
+
+@Test
+void catchesAnyRuntimeExceptionFromTheProvider() {
+NotificationDispatcher dispatcher = new NotificationDispatcher(notification -> {
+throw new IllegalStateException("provider blew up");
+}, Duration.ZERO);
+
+Notification notification = newSms();
+dispatcher.deliver(notification);
+
+assertThat(notification.status()).isEqualTo(NotificationStatus.UNDELIVERED);
+assertThat(notification.failureReason()).isEqualTo("provider blew up");
+}
 }

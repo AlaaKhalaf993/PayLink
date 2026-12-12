@@ -1,7 +1,5 @@
 package com.paylink.billers.electroco;
 
-package com.paylink.billers.electroco;
-
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 

@@ -8,16 +8,9 @@ import com.paylink.shared.BillerId;
 import com.paylink.shared.Money;
 import com.paylink.shared.Reference;
 import com.paylink.shared.ServiceId;
-import com.sun.net.httpserver.HttpHandler;
-import com.sun.net.httpserver.HttpServer;
 import java.io.IOException;
-import java.io.OutputStream;
-import java.net.InetAddress;
-import java.net.InetSocketAddress;
-import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import org.junit.jupiter.api.AfterEach;
-import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -26,39 +19,18 @@ import org.junit.jupiter.api.Test;
  */
 class ElectroCoAdapterUnknownTest {
 
-    private HttpServer server;
-
-    @BeforeEach
-    void startServer() throws IOException {
-        server = HttpServer.create(
-                new InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0);
-    }
+    private FakeElectroCoServer server;
 
     @AfterEach
     void stopServer() {
-        server.stop(0);
+        if (server != null) {
+            server.stop();
+        }
     }
 
-    private ElectroCoAdapter adapterWith(HttpHandler handler) {
-        server.createContext("/", handler);
-        server.start();
-        return new ElectroCoAdapter(
-                "http://127.0.0.1:" + server.getAddress().getPort(),
-                Duration.ofMillis(300));
-    }
-
-    private static HttpHandler json(int status, String body) {
-        return exchange -> {
-            byte[] bytes = body.getBytes(StandardCharsets.UTF_8);
-            exchange.sendResponseHeaders(status, bytes.length == 0 ? -1 : bytes.length);
-            if (bytes.length > 0) {
-                try (OutputStream out = exchange.getResponseBody()) {
-                    out.write(bytes);
-                }
-            } else {
-                exchange.close();
-            }
-        };
+    private ElectroCoAdapter adapterOver(FakeElectroCoServer fake) {
+        server = fake;
+        return new ElectroCoAdapter(fake.baseUrl(), Duration.ofMillis(300), "test-secret");
     }
 
     private static BillerPayment payment() {
@@ -71,43 +43,39 @@ class ElectroCoAdapterUnknownTest {
     }
 
     @Test
-    void slowerThanTheTimeoutMeansUnknown() {
-        ElectroCoAdapter adapter = adapterWith(exchange -> {
-            try {
-                Thread.sleep(1500);
-            } catch (InterruptedException e) {
-                Thread.currentThread().interrupt();
-            }
-            exchange.close();
-        });
+    void slowerThanTheTimeoutMeansUnknown() throws IOException {
+        ElectroCoAdapter adapter = adapterOver(new FakeElectroCoServer().respondAfter(1500));
 
         assertThat(adapter.pay(payment())).isEqualTo(BillerOutcome.UNKNOWN);
     }
 
     @Test
-    void serverErrorMeansUnknown() {
-        ElectroCoAdapter adapter = adapterWith(json(500, ""));
+    void serverErrorMeansUnknown() throws IOException {
+        ElectroCoAdapter adapter = adapterOver(new FakeElectroCoServer().respondWith(500, ""));
 
         assertThat(adapter.pay(payment())).isEqualTo(BillerOutcome.UNKNOWN);
     }
 
     @Test
-    void invalidJsonMeansUnknown() {
-        ElectroCoAdapter adapter = adapterWith(json(200, "<html>oops</html>"));
+    void invalidJsonMeansUnknown() throws IOException {
+        ElectroCoAdapter adapter =
+                adapterOver(new FakeElectroCoServer().respondWith(200, "<html>oops</html>"));
 
         assertThat(adapter.pay(payment())).isEqualTo(BillerOutcome.UNKNOWN);
     }
 
     @Test
-    void answerWithoutStatusMeansUnknown() {
-        ElectroCoAdapter adapter = adapterWith(json(200, "{\"message\":\"hello\"}"));
+    void aV1ShapedAnswerIsNotTrustedAnymore() throws IOException {
+        ElectroCoAdapter adapter = adapterOver(
+                new FakeElectroCoServer().respondWith(200, "{\"status\":\"PAID\"}"));
 
         assertThat(adapter.pay(payment())).isEqualTo(BillerOutcome.UNKNOWN);
     }
 
     @Test
-    void anUnrecognisedStatusMeansUnknownNotRefused() {
-        ElectroCoAdapter adapter = adapterWith(json(200, "{\"status\":\"PROCESSING\"}"));
+    void anUnrecognisedResultMeansUnknownNotRefused() throws IOException {
+        ElectroCoAdapter adapter = adapterOver(
+                new FakeElectroCoServer().respondWith(200, "{\"result\":\"PROCESSING\"}"));
 
         assertThat(adapter.pay(payment())).isEqualTo(BillerOutcome.UNKNOWN);
     }

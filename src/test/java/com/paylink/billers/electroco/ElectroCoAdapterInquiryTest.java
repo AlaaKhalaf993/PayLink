@@ -1,5 +1,7 @@
 package com.paylink.billers.electroco;
 
+package com.paylink.billers.electroco;
+
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
@@ -10,54 +12,31 @@ import com.paylink.billers.BillerUnavailableException;
 import com.paylink.shared.BillerId;
 import com.paylink.shared.Money;
 import com.paylink.shared.ServiceId;
-import com.sun.net.httpserver.HttpHandler;
-import com.sun.net.httpserver.HttpServer;
 import java.io.IOException;
-import java.io.OutputStream;
-import java.net.InetAddress;
-import java.net.InetSocketAddress;
-import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import org.junit.jupiter.api.AfterEach;
-import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 class ElectroCoAdapterInquiryTest {
 
-    private HttpServer server;
-    private volatile String lastPath;
-    private volatile String lastRequestBody;
+    private static final String SECRET = "test-secret";
 
-    @BeforeEach
-    void startServer() throws IOException {
-        server = HttpServer.create(
-                new InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0);
-    }
+    private FakeElectroCoServer server;
 
     @AfterEach
     void stopServer() {
-        server.stop(0);
+        if (server != null) {
+            server.stop();
+        }
     }
 
-    private ElectroCoAdapter adapterWith(HttpHandler handler) {
-        server.createContext("/", handler);
-        server.start();
-        return new ElectroCoAdapter(
-                "http://127.0.0.1:" + server.getAddress().getPort(),
-                Duration.ofMillis(300));
+    private ElectroCoAdapter adapterOver(FakeElectroCoServer fake) {
+        server = fake;
+        return new ElectroCoAdapter(fake.baseUrl(), Duration.ofMillis(300), SECRET);
     }
 
-    private HttpHandler json(String body) {
-        return exchange -> {
-            lastPath = exchange.getRequestURI().getPath();
-            lastRequestBody = new String(
-                    exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8);
-            byte[] bytes = body.getBytes(StandardCharsets.UTF_8);
-            exchange.sendResponseHeaders(200, bytes.length);
-            try (OutputStream out = exchange.getResponseBody()) {
-                out.write(bytes);
-            }
-        };
+    private ElectroCoAdapter adapterAnswering(String json) throws IOException {
+        return adapterOver(new FakeElectroCoServer().respondWith(200, json));
     }
 
     private static BillInquiry inquiry() {
@@ -66,9 +45,9 @@ class ElectroCoAdapterInquiryTest {
     }
 
     @Test
-    void returnsTheAmountDueWhenTheMeterExists() {
+    void convertsThePiastersAnswerToPounds() throws IOException {
         ElectroCoAdapter adapter =
-                adapterWith(json("{\"status\":\"OK\",\"amount\":\"180.50\"}"));
+                adapterAnswering("{\"result\":\"OK\",\"amountPiasters\":18050}");
 
         BillInfo info = adapter.inquire(inquiry());
 
@@ -76,44 +55,48 @@ class ElectroCoAdapterInquiryTest {
     }
 
     @Test
-    void sendsTheMeterNumberToTheV1InquiryEndpoint() {
+    void sendsTheMeterToTheV2InquiryEndpointSigned() throws IOException {
         ElectroCoAdapter adapter =
-                adapterWith(json("{\"status\":\"OK\",\"amount\":\"180.50\"}"));
+                adapterAnswering("{\"result\":\"OK\",\"amountPiasters\":18050}");
 
         adapter.inquire(inquiry());
 
-        assertThat(lastPath).isEqualTo("/v1/inquiry");
-        assertThat(lastRequestBody).contains("\"meterNumber\":\"M-1\"");
+        assertThat(server.lastPath()).isEqualTo("/v2/inquiry");
+        assertThat(server.lastBody()).contains("\"meter\":\"M-1\"");
+        assertThat(server.lastSignature())
+                .isEqualTo(new ElectroCoSigner(SECRET).sign(server.lastBody()));
     }
 
     @Test
-    void unknownMeterThrowsBillNotFound() {
-        ElectroCoAdapter adapter = adapterWith(json("{\"status\":\"NOT_FOUND\"}"));
+    void unknownMeterThrowsBillNotFound() throws IOException {
+        ElectroCoAdapter adapter = adapterAnswering("{\"result\":\"NOT_FOUND\"}");
 
         assertThatThrownBy(() -> adapter.inquire(inquiry()))
                 .isInstanceOf(BillNotFoundException.class);
     }
 
     @Test
-    void slowerThanTheTimeoutThrowsBillerUnavailable() {
-        ElectroCoAdapter adapter = adapterWith(exchange -> {
-            try {
-                Thread.sleep(1500);
-            } catch (InterruptedException e) {
-                Thread.currentThread().interrupt();
-            }
-            exchange.close();
-        });
+    void slowerThanTheTimeoutThrowsBillerUnavailable() throws IOException {
+        ElectroCoAdapter adapter = adapterOver(new FakeElectroCoServer().respondAfter(1500));
 
         assertThatThrownBy(() -> adapter.inquire(inquiry()))
                 .isInstanceOf(BillerUnavailableException.class);
     }
 
     @Test
-    void anAnswerWithoutAUsableAmountThrowsBillerUnavailable() {
-        ElectroCoAdapter missing = adapterWith(json("{\"status\":\"OK\"}"));
+    void anAnswerWithoutAnAmountThrowsBillerUnavailable() throws IOException {
+        ElectroCoAdapter adapter = adapterAnswering("{\"result\":\"OK\"}");
 
-        assertThatThrownBy(() -> missing.inquire(inquiry()))
+        assertThatThrownBy(() -> adapter.inquire(inquiry()))
+                .isInstanceOf(BillerUnavailableException.class);
+    }
+
+    @Test
+    void anAmountThatIsNotAWholeNumberOfPiastersThrowsBillerUnavailable() throws IOException {
+        ElectroCoAdapter adapter =
+                adapterAnswering("{\"result\":\"OK\",\"amountPiasters\":\"abc\"}");
+
+        assertThatThrownBy(() -> adapter.inquire(inquiry()))
                 .isInstanceOf(BillerUnavailableException.class);
     }
 }

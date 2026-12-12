@@ -29,5 +29,40 @@ services:
       postgres:
         condition: service_healthy
 
+  aquaco-mock:
+    image: eclipse-temurin:21
+    container_name: paylink-aquaco-mock
+    command: ["java", "/mocks/AquaCoMock.java"]
+    environment:
+      PORT: "8081"
+    ports:
+      - "9081:8081"
+    volumes:
+      - ./mocks:/mocks:ro
+
+  electroco-mock:
+    image: eclipse-temurin:21
+    container_name: paylink-electroco-mock
+    command: ["java", "/mocks/ElectroCoMock.java"]
+    environment:
+      PORT: "8082"
+      ELECTROCO_SECRET: ${ELECTROCO_SECRET:-dev-secret}
+    ports:
+      - "9082:8082"
+    volumes:
+      - ./mocks:/mocks:ro
+
+  topupnet-mock:
+    image: eclipse-temurin:21
+    container_name: paylink-topupnet-mock
+    command: ["java", "/mocks/TopUpNetMock.java"]
+    environment:
+      PORT: "8083"
+      CALLBACK_URL: http://app:8080/callbacks/topupnet
+    ports:
+      - "9083:8083"
+    volumes:
+      - ./mocks:/mocks:ro
+      
 volumes:
   postgres_data:

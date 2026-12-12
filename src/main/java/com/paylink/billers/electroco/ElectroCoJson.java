@@ -2,6 +2,7 @@ package com.paylink.billers.electroco;
 
 import com.paylink.billers.BillerPayment;
 import java.util.Optional;
+import tools.jackson.core.JacksonException;
 import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.node.ObjectNode;
 
@@ -24,8 +25,16 @@ final class ElectroCoJson {
         return MAPPER.writeValueAsString(node);
     }
 
+    /**
+     * The status field of an answer, or empty when the answer is not valid JSON
+     * or has no status.
+     */
     static Optional<String> status(String json) {
-        return MAPPER.readTree(json).path("status").asStringOpt()
-                .filter(value -> !value.isBlank());
+        try {
+            return MAPPER.readTree(json).path("status").asStringOpt()
+                    .filter(value -> !value.isBlank());
+        } catch (JacksonException e) {
+            return Optional.empty();
+        }
     }
 }

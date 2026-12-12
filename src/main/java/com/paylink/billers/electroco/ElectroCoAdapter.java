@@ -14,10 +14,15 @@ import java.time.Duration;
 
 /**
  * Adapter for ElectroCo v1 (electricity bills): REST and JSON, amounts in pounds.
+ * Only PAID and REJECTED are trusted answers. Anything else (timeout, network
+ * error, HTTP error, unreadable JSON, unknown status) is UNKNOWN, because
+ * ElectroCo may have received the payment.
  */
 public class ElectroCoAdapter implements BillerAdapter {
 
     private static final String PAID = "PAID";
+    private static final String REJECTED = "REJECTED";
+    private static final int HTTP_OK = 200;
 
     private final String baseUrl;
     private final Duration timeout;
@@ -43,14 +48,27 @@ public class ElectroCoAdapter implements BillerAdapter {
         try {
             HttpResponse<String> response =
                     http.send(request, HttpResponse.BodyHandlers.ofString());
-            String status = ElectroCoJson.status(response.body())
-                    .orElseThrow(() -> new IllegalStateException("ElectroCo answer has no status"));
-            return PAID.equals(status) ? BillerOutcome.CONFIRMED : BillerOutcome.REFUSED;
+            if (response.statusCode() != HTTP_OK) {
+                return BillerOutcome.UNKNOWN;
+            }
+            return ElectroCoJson.status(response.body())
+                    .map(ElectroCoAdapter::outcomeOf)
+                    .orElse(BillerOutcome.UNKNOWN);
         } catch (IOException e) {
-            throw new IllegalStateException("ElectroCo call failed", e);
+            return BillerOutcome.UNKNOWN;
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
-            throw new IllegalStateException("ElectroCo call interrupted", e);
+            return BillerOutcome.UNKNOWN;
         }
+    }
+
+    private static BillerOutcome outcomeOf(String status) {
+        if (PAID.equals(status)) {
+            return BillerOutcome.CONFIRMED;
+        }
+        if (REJECTED.equals(status)) {
+            return BillerOutcome.REFUSED;
+        }
+        return BillerOutcome.UNKNOWN;
     }
 }

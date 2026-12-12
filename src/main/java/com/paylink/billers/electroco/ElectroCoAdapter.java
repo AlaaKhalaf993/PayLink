@@ -24,10 +24,6 @@ import java.time.Duration;
  */
 public class ElectroCoAdapter implements BillerAdapter {
 
-    private static final String OK = "OK";
-    private static final String NOT_FOUND = "NOT_FOUND";
-    private static final String PAID = "PAID";
-    private static final String REJECTED = "REJECTED";
     private static final int HTTP_OK = 200;
 
     private final String baseUrl;
@@ -49,13 +45,13 @@ public class ElectroCoAdapter implements BillerAdapter {
                 throw new BillerUnavailableException(
                         "ElectroCo answered HTTP " + response.statusCode());
             }
-            String status = ElectroCoJson.status(response.body())
+            ElectroCoStatus status = ElectroCoJson.status(response.body())
                     .orElseThrow(() -> new BillerUnavailableException(
-                            "ElectroCo answer has no status"));
-            if (NOT_FOUND.equals(status)) {
+                            "ElectroCo answer has no known status"));
+            if (status == ElectroCoStatus.NOT_FOUND) {
                 throw new BillNotFoundException(account);
             }
-            if (!OK.equals(status)) {
+            if (status != ElectroCoStatus.OK) {
                 throw new BillerUnavailableException("ElectroCo answered status " + status);
             }
             String amount = ElectroCoJson.amount(response.body())
@@ -99,14 +95,12 @@ public class ElectroCoAdapter implements BillerAdapter {
         return http.send(request, HttpResponse.BodyHandlers.ofString());
     }
 
-    private static BillerOutcome outcomeOf(String status) {
-        if (PAID.equals(status)) {
-            return BillerOutcome.CONFIRMED;
-        }
-        if (REJECTED.equals(status)) {
-            return BillerOutcome.REFUSED;
-        }
-        return BillerOutcome.UNKNOWN;
+    private static BillerOutcome outcomeOf(ElectroCoStatus status) {
+        return switch (status) {
+            case PAID -> BillerOutcome.CONFIRMED;
+            case REJECTED -> BillerOutcome.REFUSED;
+            default -> BillerOutcome.UNKNOWN;
+        };
     }
 
     private static Money parseMoney(String amount) {

@@ -36,8 +36,8 @@ final class ElectroCoJson {
      * The status field of an answer, or empty when the answer is not valid JSON
      * or has no status.
      */
-    static Optional<String> status(String json) {
-        return text(json, "status");
+    static Optional<ElectroCoStatus> status(String json) {
+        return text(json, "status").flatMap(ElectroCoStatus::parse);
     }
 
     /**

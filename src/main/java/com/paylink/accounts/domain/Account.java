@@ -2,82 +2,78 @@ package com.paylink.accounts.domain;
 
 import com.paylink.accounts.domain.enums.Role;
 import com.paylink.accounts.domain.enums.VerificationLevel;
-import jakarta.persistence.Column;
-import jakarta.persistence.Entity;
-import jakarta.persistence.EnumType;
-import jakarta.persistence.Enumerated;
-import jakarta.persistence.GeneratedValue;
-import jakarta.persistence.GenerationType;
-import jakarta.persistence.Id;
-import jakarta.persistence.PrePersist;
-import jakarta.persistence.Table;
-import java.time.LocalDateTime;
+import java.time.Instant;
 import java.util.UUID;
-import org.hibernate.annotations.ColumnDefault;
 
-/** A PayLink user account. Customer and staff types are represented by {@link Role}. */
-@Entity
-@Table(name = "accounts")
+/**
+ * A PayLink user account.
+ * Customer and staff types are represented by Role.
+ */
 public class Account {
 
-    @Id
-    @GeneratedValue(strategy = GenerationType.UUID)
     private UUID id;
-
-    @Column(name = "full_name", nullable = false, length = 255)
     private String fullName;
-
-    @Column(name = "mobile_number", nullable = false, unique = true, length = 30)
     private String mobileNumber;
-
-    @Column(name = "email", nullable = false, unique = true, length = 255)
     private String email;
-
-    @Column(name = "password_hash", nullable = false, length = 255)
     private String passwordHash;
-
-    @Enumerated(EnumType.STRING)
-    @Column(name = "role", nullable = false, length = 20)
     private Role role;
-
-    @Enumerated(EnumType.STRING)
-    @Column(name = "verification_level", nullable = false, length = 20)
-    private VerificationLevel verificationLevel = VerificationLevel.BASIC;
-
-    @ColumnDefault("false")
-    @Column(name = "is_blocked", nullable = false)
+    private VerificationLevel verificationLevel;
     private boolean blocked;
-
-    @Column(name = "blocked_until")
-    private LocalDateTime blockedUntil;
-
-    @Column(name = "block_reason", length = 255)
+    private Instant blockedUntil;
     private String blockReason;
+    private Instant createdAt;
 
-    @Column(name = "created_at", nullable = false, updatable = false)
-    private LocalDateTime createdAt;
+    /**
+     * Creates a new account.
+     * The persistence layer assigns its ID and creation timestamp.
+     */
+    public Account(
+            String fullName,
+            String mobileNumber,
+            String email,
+            String passwordHash,
+            Role role) {
 
-    protected Account() {
-    }
-
-    public Account(String fullName, String mobileNumber, String email,
-                   String passwordHash, Role role) {
         this.fullName = fullName;
         this.mobileNumber = mobileNumber;
         this.email = email;
         this.passwordHash = passwordHash;
         this.role = role;
         this.verificationLevel = VerificationLevel.BASIC;
+        this.blocked = false;
     }
 
-    @PrePersist
-    protected void onCreate() {
-        if (createdAt == null) {
-            createdAt = LocalDateTime.now();
-        }
-        if (verificationLevel == null) {
-            verificationLevel = VerificationLevel.BASIC;
-        }
+    /**
+     * Reconstructs an account from persisted data.
+     */
+    public static Account reconstitute(
+            UUID id,
+            String fullName,
+            String mobileNumber,
+            String email,
+            String passwordHash,
+            Role role,
+            VerificationLevel verificationLevel,
+            boolean blocked,
+            Instant blockedUntil,
+            String blockReason,
+            Instant createdAt) {
+
+        Account account = new Account(
+                fullName,
+                mobileNumber,
+                email,
+                passwordHash,
+                role);
+
+        account.id = id;
+        account.verificationLevel = verificationLevel;
+        account.blocked = blocked;
+        account.blockedUntil = blockedUntil;
+        account.blockReason = blockReason;
+        account.createdAt = createdAt;
+
+        return account;
     }
 
     public UUID getId() {
@@ -140,11 +136,11 @@ public class Account {
         this.blocked = blocked;
     }
 
-    public LocalDateTime getBlockedUntil() {
+    public Instant getBlockedUntil() {
         return blockedUntil;
     }
 
-    public void setBlockedUntil(LocalDateTime blockedUntil) {
+    public void setBlockedUntil(Instant blockedUntil) {
         this.blockedUntil = blockedUntil;
     }
 
@@ -156,7 +152,7 @@ public class Account {
         this.blockReason = blockReason;
     }
 
-    public LocalDateTime getCreatedAt() {
+    public Instant getCreatedAt() {
         return createdAt;
     }
 }

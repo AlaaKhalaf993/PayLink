@@ -1,11 +1,17 @@
-package com.paylink.accounts.repository;
+package com.paylink.accounts.port.out;
 
 import com.paylink.accounts.domain.Account;
 import java.util.Optional;
 import java.util.UUID;
-import org.springframework.data.jpa.repository.JpaRepository;
 
-public interface AccountRepository extends JpaRepository<Account, UUID> {
+/**
+ * Outbound port for account persistence operations.
+ */
+public interface AccountRepositoryPort {
+
+    Account save(Account account);
+
+    Optional<Account> findById(UUID id);
 
     Optional<Account> findByMobileNumber(String mobileNumber);
 

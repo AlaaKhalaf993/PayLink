@@ -67,6 +67,8 @@ public class ReconciliationService {
 
             Optional<PaymentView> maybePayment = payments.findByReference(line.billerReference());
             if (maybePayment.isEmpty()) {
+                found.add(ReconciliationDifference.of(report.id(), record.id(), null,
+                DifferenceKind.UNKNOWN_REFERENCE));
                 continue;
             }
             PaymentView payment = maybePayment.get();

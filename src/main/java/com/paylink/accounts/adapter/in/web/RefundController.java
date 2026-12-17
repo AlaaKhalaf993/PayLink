@@ -26,9 +26,12 @@ public class RefundController {
         this.service = service;
     }
 
-    public record RefundRequest(@NotBlank @Size(max = 1000) String reason) { }
+    public record RefundRequest(@NotBlank @Size(max = 1000) String reason) {
+    }
+
     public record RefundDecision(@NotNull Boolean approved,
-            @NotBlank @Size(max = 1000) String reason) { }
+            @NotBlank @Size(max = 1000) String reason) {
+    }
 
     @PostMapping("/payments/{paymentId}/refunds")
     @ResponseStatus(HttpStatus.CREATED)

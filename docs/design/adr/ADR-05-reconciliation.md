@@ -1,32 +1,49 @@
-# ADR-05: Reconciliation reads the settlement file, compares it, and reports
+# ADR-05: Reconciliation of a settlement file
 
-Status: Accepted
-Deciders: team (Phase 2, Person 4 module)
-Note: module-level ADR. If the report carries only three ADRs, this file becomes a section of the modules document.
+- Status: Accepted; one decision recorded but not yet implemented
+- Module: `reconciliation` (owner: Person 4)
+- Related: ADR-07 (idempotency)
 
 ## Context
-The biller's settlement file is the record of what the biller actually did. Our own state can disagree with it: a payment left UNKNOWN after a timeout (US-13.3, US-14), or, worse, a payment we marked FAILED that the biller settled anyway (hard case 7). FR-26 asks for the comparison and a report a human can act on.
+
+The biller is the only party that knows what it actually settled. Once a day it sends a settlement file listing its references, amounts and statuses. Reconciliation compares that file to our payments, uses it to resolve the payments whose outcome we never learned, and produces one report that names every difference a human should look at.
 
 ## Decision
-1. The billers module publishes SettlementFileReceived(billerId, fileDate, lines); reconciliation never reads a settlement file itself and never reads the billers' tables.
-2. The first write is a SettlementFile row keyed by (biller_id, file_date). A file that was already processed returns immediately, so re-running the same file produces no second report.
-3. Each line is stored as a SettlementRecord and compared with the payment found through PaymentsPort.findByReference: status and amount agree means matched; amount differs is AMOUNT_MISMATCH; we have FAILED and the file says settled is SETTLED_BUT_FAILED, flagged for review; we have UNKNOWN and the line is in the file, resolved to COMPLETED; we have UNKNOWN and the line is not in the file, flagged and resolved to FAILED.
-4. Payment status is changed only through PaymentsPort, never by writing the payments table.
-5. The result is one ReconciliationReport with matched and mismatch counts, plus the ReconciliationDifference rows. The service runs in REQUIRES_NEW.
+
+Each received file becomes one `settlement_files` row and one report. Each line becomes a `settlement_records` row and is matched to a payment by `biller_reference`, the biller's own identifier for the payment.
+
+Per line:
+
+- No payment with that reference: recorded as `UNKNOWN_REFERENCE`, flagged for review. No payment is touched. This is the most dangerous difference there is, because the biller is reporting money it moved and we have no record of it.
+- Payment is `UNKNOWN` and the line is present: resolved as settled, counted as matched. The file is the evidence we were waiting for.
+- Payment is `FAILED` but the biller settled it: `SETTLED_BUT_FAILED`.
+- Amounts differ: `AMOUNT_MISMATCH`.
+- Otherwise: matched.
+
+Per file, after the lines: every payment still `UNKNOWN` that the file did not mention becomes `UNKNOWN_NOT_IN_FILE` and is resolved as failed.
+
+A file that was already reconciled returns its existing report instead of running again.
+
+## Decided, not yet implemented: two files for one biller on one day
+
+Bills get corrected and files get resent after a failure, so a biller may legitimately send more than one file for the same date. Today the key is (biller, file date), so a second file is treated as already reconciled and skipped, which would silently drop a correction.
+
+The decision is to key on (biller, file date, biller file reference) and keep the idempotency on that triple: the same file sent twice is ignored, a different file on the same day is processed.
+
+This is not done, and it is not a docs change:
+1. `SettlementFileReceived` in `shared` needs a file reference field. It is a published contract, so the billers side has to send it.
+2. `settlement_files` needs a `biller_file_ref` column and a unique constraint on (biller_id, file_date, biller_file_ref).
+3. `SettlementFileRepository` gets `findByBillerIdAndFileDateAndBillerFileRef`, and `SettlementFile` a field.
+4. The tests that build the event need the new argument.
+
+## Alternatives rejected
+
+- **Match by amount and date instead of reference.** Amounts repeat across customers and across a day; two different payments can be identical. The reference is the only field the biller guarantees to be unique per payment.
+- **Skip a line whose reference we do not know.** The difference then disappears from the report, which is the one case where it matters most.
 
 ## Consequences
-- Support reads one report per file instead of comparing two systems by hand.
-- Re-running yesterday's file is safe; that is what the (biller_id, file_date) key buys.
-- Payments stays the only writer of payment status, so the state machine (ADR-08) still decides what is legal.
-- The key is the date, because settlement_files has no file name column. Two files for the same biller on the same date would be treated as one. Person 3 has to confirm that cannot happen.
-- A settlement line whose reference PayLink does not know is skipped: the ER does not model it. That is a visible gap if a biller ever sends a stranger's line.
-- The stub PaymentsPort has to be replaced by the real payments adapter before the demo, or reconciliation resolves nothing.
 
-## Alternatives considered
-- Compare in SQL with a join across payments and settlement records. Rejected: it makes reconciliation read another module's tables, which §4 forbids.
-- Let reconciliation correct payments directly. Rejected: two writers of payment status, and an illegal transition becomes possible.
-- Idempotency per line instead of per file. Rejected: more rows, and a re-sent file would still duplicate the report.
-- Trust the file and overwrite our status. Rejected: the SETTLED_BUT_FAILED case is exactly the one a human must see.
-
-## Traceability
-FR-26, hard cases 5 and 7, US-13.3, US-14. SettlementFileReceived.java, SettlementFile.java, SettlementRecord.java, ReconciliationReport.java, ReconciliationDifference.java, DifferenceKind.java, ReconciliationService.java, ReconciliationListener.java, PaymentsPort.java, ReconciliationServiceTest.
+- A settlement line can now be recorded without a payment. `reconciliation_differences.payment_id` is nullable for exactly that case, and the row still carries the settlement record, so the biller's line is traceable.
+- `difference_type` is constrained in the database. Adding `UNKNOWN_REFERENCE` needed a migration, not just an enum constant; the constraint is the thing that enforces the allowed set.
+- Every difference is flagged for review by default. Nothing in reconciliation changes a payment's state on its own except the two `UNKNOWN` resolutions, which are the whole point of the file.
+- The report counts differences, not their kind. Reading which kind means reading the difference rows.

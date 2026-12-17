@@ -16,7 +16,8 @@ import org.springframework.transaction.annotation.Transactional;
 
 /**
  * Compares one settlement file with our payments and writes the report (FR-26).
- * Idempotent per (biller, file date): a file that was already reconciled is not processed twice.
+ * Idempotent per (biller, file date, file reference): a file that was already
+ * reconciled is not processed twice.
  */
 @Service
 public class ReconciliationService {
@@ -42,19 +43,19 @@ public class ReconciliationService {
 
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public ReconciliationReport reconcile(SettlementFileReceived event) {
-        Optional<SettlementFile> alreadyDone =
-                files.findByBillerIdAndFileDate(event.billerId(), event.fileDate());
+        Optional<SettlementFile> alreadyDone = files.findByBillerIdAndFileDateAndBillerFileRef(
+                event.billerId(), event.fileDate(), event.fileRef());
         if (alreadyDone.isPresent()) {
-            log.info("Settlement file for biller {} on {} was already reconciled",
-                    event.billerId(), event.fileDate());
+            log.info("Settlement file {} for biller {} on {} was already reconciled",
+                    event.fileRef(), event.billerId(), event.fileDate());
             return reports.findBySettlementFileId(alreadyDone.get().id()).orElseThrow();
         }
         return runReconciliation(event);
     }
 
-
     private ReconciliationReport runReconciliation(SettlementFileReceived event) {
-        SettlementFile file = files.save(new SettlementFile(event.billerId(), event.fileDate()));
+        SettlementFile file = files.save(
+                new SettlementFile(event.billerId(), event.fileDate(), event.fileRef()));
         ReconciliationReport report = reports.save(new ReconciliationReport(file.id()));
 
         int matched = 0;
@@ -68,7 +69,7 @@ public class ReconciliationService {
             Optional<PaymentView> maybePayment = payments.findByReference(line.billerReference());
             if (maybePayment.isEmpty()) {
                 found.add(ReconciliationDifference.of(report.id(), record.id(), null,
-                DifferenceKind.UNKNOWN_REFERENCE));
+                        DifferenceKind.UNKNOWN_REFERENCE));
                 continue;
             }
             PaymentView payment = maybePayment.get();

@@ -6,6 +6,8 @@ import com.paylink.shared.Reference;
 import com.paylink.shared.ServiceId;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.sql.Timestamp;
+import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -76,6 +78,15 @@ public class JdbcPaymentRepository implements PaymentRepository {
   /** The payments a biller never answered (FR-13). */
   public List<Payment> findByStatus(PaymentStatus status) {
     return jdbc.query(SELECT + " WHERE p.status = ?", (rs, row) -> map(rs), status.name());
+  }
+
+  /** When the payment last became UNKNOWN (FR-13). */
+  public Optional<Instant> unknownSince(UUID paymentId) {
+    List<Timestamp> rows = jdbc.queryForList("SELECT MAX(changed_at) FROM payment_status_history"
+            + " WHERE payment_id = ? AND to_status = ?", Timestamp.class, paymentId, "UNKNOWN");
+    return rows.isEmpty() || rows.get(0) == null
+            ? Optional.empty()
+            : Optional.of(rows.get(0).toInstant());
   }
 
   /** The status changes of one payment, oldest first (FR-20). */

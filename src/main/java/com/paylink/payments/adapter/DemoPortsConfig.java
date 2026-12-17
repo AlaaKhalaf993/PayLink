@@ -1,6 +1,5 @@
 package com.paylink.payments.adapter;
 
-import com.paylink.payments.FeePort;
 import com.paylink.payments.FraudPort;
 import com.paylink.payments.ServiceRulesPort;
 import java.math.BigDecimal;
@@ -13,19 +12,13 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.jdbc.core.JdbcTemplate;
 
 /**
- * Database-backed fee, fraud and service-rules ports. The wallet port is no longer here: the
- * accounts module provides AccountsWalletPortAdapter, so a fallback would duplicate the ledger.
+ * Database-backed fraud and service-rules ports. The wallet port and the fee port are no longer
+ * here: the accounts module provides AccountsWalletPortAdapter and the fees module provides
+ * FeeCalculationAdapter, so a fallback would give two beans of the same type.
  */
 @Configuration
 @ConditionalOnProperty(name = "paylink.payments.enabled", havingValue = "true")
 public class DemoPortsConfig {
-
-    @Bean
-    @ConditionalOnMissingBean(FeePort.class)
-    public FeePort feePort(JdbcTemplate jdbc,
-                           @Value("${paylink.fees.default:2.50}") BigDecimal defaultFee) {
-        return new JdbcFeePort(jdbc, defaultFee);
-    }
 
     @Bean
     @ConditionalOnMissingBean(FraudPort.class)

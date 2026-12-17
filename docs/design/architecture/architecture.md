@@ -339,6 +339,7 @@ Checked against the Phase 1 requirements pack (FR-1 to FR-28, NFR-01 to NFR-06, 
 
 - ER diagram and the three use-case diagrams are in this folder. They must use the names in `glossary.md`. The differences that are still open are listed at the end of the glossary and in section 9.
 - Use cases and design: UC16 (support follows up an `UNKNOWN` payment) is `PaymentService.resolveUnknown`; UC15 (approve or reject a refund request) is `PaymentService.approveRefund` and `rejectRefund` on the entity `RefundRequest`; UC20 to UC22 are the three `FraudRule` classes.
+- The class diagram is the design view. The code moved in five places, and the code names are the ones that count: `FraudChecker` is `fraud/FraudChain`; `FixedFee`, `PercentageFee` and `TieredFee` are `FixedFeeStrategy`, `PercentageFeeStrategy` and `TieredFeeStrategy`; `DailyLimitRule` and `MinMaxRule` are `DailyPaymentLimitRule` and `SinglePaymentLimitRule`; the three observers `SmsObserver`, `EmailObserver` and `PushObserver` are one `notifications/NotificationObserver` plus the `NotificationSenders` factory; and `PaymentState` is the single `PaymentStates` enum that ADR-08 records.
 
 ## 11. Non-functional requirements and the design
 

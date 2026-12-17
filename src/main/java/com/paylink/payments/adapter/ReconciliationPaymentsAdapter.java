@@ -10,10 +10,12 @@ import com.paylink.shared.Reference;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Component;
 
 /** Gives reconciliation the payments it needs, read straight from the payments tables. */
 @Component
+@ConditionalOnProperty(name = "paylink.payments.enabled", havingValue = "true")
 public class ReconciliationPaymentsAdapter implements PaymentsPort {
 
   private final JdbcPaymentRepository payments;
@@ -27,14 +29,14 @@ public class ReconciliationPaymentsAdapter implements PaymentsPort {
   @Override
   public Optional<PaymentView> findByReference(String reference) {
     return payments.findByReference(new Reference(reference))
-        .map(ReconciliationPaymentsAdapter::view);
+            .map(ReconciliationPaymentsAdapter::view);
   }
 
   @Override
   public List<PaymentView> unknownPayments() {
     return payments.findByStatus(PaymentStatus.UNKNOWN).stream()
-        .map(ReconciliationPaymentsAdapter::view)
-        .toList();
+            .map(ReconciliationPaymentsAdapter::view)
+            .toList();
   }
 
   @Override

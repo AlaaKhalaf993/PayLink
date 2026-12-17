@@ -34,6 +34,7 @@ class ModuleBoundaryTest {
             "payments->fees",
             "payments->fraud",
             "payments->billers",
+            "payments->reconciliation",
             "accounts->payments",
             "fees->accounts",
             "fees->payments",

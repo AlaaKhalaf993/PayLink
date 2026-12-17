@@ -1,34 +1,32 @@
-# ADR-06: Event publication and what our delivery guarantee actually is
+# ADR-06: Event publication and the delivery guarantee
 
-Status: Accepted for Phase 2
-Deciders: team (Phase 2); extends ADR-02
-Inferred: the acceptance of the loss window below is not written down anywhere in the team's material. It is what the code does.
+- Status: Accepted, with a known gap
+- Related: ADR-02 (transport), ADR-07 (idempotency)
 
 ## Context
-ADR-02 chose in-process events. That choice settles how a module reaches another, but not what happens when the process dies between the payment commit and the listener. architecture.md §8 says notifications and reconciliation "move from in-process events to a broker (RabbitMQ in docker compose)" and that the PaymentEvent contract stays the same, with only the transport changing. Phase 2 code has no broker.
+
+A payment commits, and the notification and the reconciliation trigger both hang off that commit. The event must not be published before the payment is durable, and the listener must not run inside the payment's transaction, or a failing notification would roll the payment back.
 
 ## Decision
-1. The publisher emits inside its transaction; the listener runs after commit (@TransactionalEventListener(AFTER_COMMIT), with fallbackExecution = true so a listener still runs when there is no transaction).
-2. Consumers persist their own work in REQUIRES_NEW transactions, so their writes survive independently of the publisher.
-3. There is no outbox table and no replay. The event exists only in memory for the length of the call.
-4. The guarantee is therefore at-most-once: a payment that rolls back never produces an event, and an event lost between commit and listener is never re-delivered.
-5. When the team needs more, the change is an outbox table plus a poller, or the RabbitMQ transport named in §8. Either way PaymentEvent does not change.
+
+Publish inside the payment transaction and consume after it commits, with the listener opening its own transaction (`REQUIRES_NEW` in `ReconciliationService.reconcile`). No transactional outbox.
+
+That combination gives **at-most-once** delivery today: the event exists only in the JVM's memory between the commit and the listener call, so a crash in that window loses it, and no crash produces a duplicate.
+
+On the broker (ADR-02) the guarantee becomes **at-least-once**: the publisher confirms, the consumer acknowledges, and a redelivery is possible after a consumer failure. Duplicates then become the consumer's problem, not the transport's.
+
+## Alternatives rejected
+
+- **Publish before commit.** The listener would read a payment that can still roll back, and a slow listener would hold the payment's locks.
+- **Publish inside the payment transaction.** A notification failure would roll back a payment that already reached the biller. The biller does not roll back.
+- **Transactional outbox.** An event row written in the same transaction as the payment, and a relay that polls and publishes it. It closes the loss window in both transports. Rejected for now because it adds a table, a poller and a cleanup job for a window that only exists between commit and an in-process call.
 
 ## Consequences
-- No notification is ever sent for a payment that did not commit. That direction is guaranteed.
-- A crash in the window loses the notification silently, and the customer is never told. Reconciliation still catches the money side, because the settlement file arrives later; the message side is simply lost.
-- Consumers run in whatever order the JVM dispatches them. No cross-consumer ordering is promised.
-- No operational surface: nothing to monitor, nothing to drain, no dead-letter queue.
-- The at-most-once behaviour is a property of the code as built, not a decision anyone recorded.
 
-## Alternatives considered
-- Transactional outbox plus a poller. The standard fix, and the smallest real change. Deferred: one more table, one scheduler, and a dedupe key per consumer.
-- Broker now (RabbitMQ, §8). Deferred: infra and a second failure mode for a two-consumer Phase 2, while the in-process contract is already the same shape.
-- @EventListener inside the payment transaction. Rejected in ADR-02: a rolled-back payment would already have notified the customer.
-- Publishing before commit. Rejected: the consumer can read a payment that is not there yet, or that never will be.
+- **The gap, stated plainly:** until the broker arrives, a crash between commit and listener means the customer is never notified about a payment that succeeded. The money is safe (the payment is committed), and reconciliation still catches the settlement later, so the loss is the message, not the balance.
+- **Duplicates on the broker.** `ReconciliationService` is already idempotent per (biller, file date): a file that was reconciled before returns its existing report instead of running twice. The notification path has no equivalent guard by event id today, so a redelivered event would produce a second notification. That gap belongs to the notification listener, and it is not covered by ADR-07, whose idempotency is on the payment request.
+- The outbox stays the named fix if the team ever needs both guarantees at once. It is the alternative to reach for, not a new decision to invent later.
 
-## Traceability
-architecture.md §4, §8. PaymentEvent.java, NotificationObserver.java, ReconciliationListener.java, NotificationStore.java.
+## Inferred
 
-## Note on the inferred part
-The team wrote the intent to move to a broker; nobody wrote down "we accept at-most-once until then". Confirm this sentence with the team, or reword the ADR as "current behaviour" rather than a decision.
+The at-least-once wording for the broker is how RabbitMQ behaves with publisher confirms and consumer acknowledgements; it is not written down anywhere in the team's docs. The at-most-once wording for the in-process transport follows from the code.

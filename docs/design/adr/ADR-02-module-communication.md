@@ -1,30 +1,32 @@
-# ADR-02: Modules talk through in-process domain events, not direct calls
+# ADR-02: Module communication and the event transport
 
-Status: Accepted
-Deciders: team (Phase 2 architecture); implemented in notifications and reconciliation
+- Status: Accepted
+- Source: `docs/design/architecture.md` §8, `docs/design/stack-decision.md`
+- Modules affected: `notifications`, `reconciliation` (consumers), `payments` (publisher)
 
 ## Context
-architecture.md §4 forbids one module importing another. Two Phase 2 modules have to react to things other modules do: notifications must tell the customer when a payment completes or fails (FR-22), and reconciliation must process the settlement file the billers module receives (FR-26). Both also need data owned elsewhere: the customer's mobile number (accounts) and the payment's status and amount (payments).
+
+The system is one Spring Boot deployable with nine module packages. Modules own their tables and must not read each other's data. Notifications and Reconciliation both need to know that a payment changed state, and neither may hold up the payment while it works.
 
 ## Decision
-1. Events live in com.paylink.shared, one record each: PaymentEvent(paymentId, accountId, reference, amount, newStatus, failureReason, occurredAt) and SettlementFileReceived(billerId, fileDate, lines).
-2. The owning module publishes with ApplicationEventPublisher inside its own transaction.
-3. Consumers listen with @TransactionalEventListener(phase = AFTER_COMMIT), so nothing runs for a payment that rolls back.
-4. Data a consumer needs from another module arrives through a port the consumer defines (AccountContactPort, PaymentsPort). No consumer queries another module's tables.
-5. Consumer writes open their own transaction (NotificationStore uses REQUIRES_NEW).
+
+One deployable, and modules communicate through domain events whose contract is `PaymentEvent` in the `shared` module: payment id, account id, reference, amount, new status, failure reason, occurred at. Cross-module reads go through a port owned by the consumer, never through another module's tables.
+
+The transport is deliberately a replaceable detail. Today the events are published in-process through Spring's application event publisher, after the payment transaction commits. Phase 2 moves Notifications and Reconciliation onto RabbitMQ in docker compose, and only the transport changes: `PaymentEvent` stays the same record, the publishers and listeners keep their signatures.
+
+## Alternatives rejected
+
+- **Direct calls between modules.** Every call site would have to change when the broker arrives, and the caller would wait for the notification to finish. The whole point of the event is that the payment does not wait.
+- **Microservices per module.** The money flow crosses accounts, payments and billers; splitting it would turn one local transaction into a saga with compensations. Too much for a year project, and it would weaken the guarantee that a hold and its ledger entry are atomic.
 
 ## Consequences
-- payments has no reference to notifications or reconciliation. A new consumer is a new listener, not an edit to the publisher.
-- A rolled-back payment produces no notification and no reconciliation entry.
-- The shared package becomes a coupling point: a new field on PaymentEvent touches every consumer, so the contract is agreed with the other owners before the code.
-- Two stubs sit in main until their owners ship the real ports: StubAccountContactPort (accounts) and StubPaymentsPort (payments). Known debt; the demo runs on them.
-- Events are delivered in-process only. What that costs is ADR-06.
-- A listener that throws cannot roll back the payment; it can only lose its own work. Hence the catch-and-log rule in ADR-09.
 
-## Alternatives considered
-- Direct calls (PaymentService calls NotificationService). Rejected: it creates the dependency §4 forbids, and a provider failure inside the payment path would fail a payment for a reason that has nothing to do with money.
-- @EventListener with no transaction phase. Rejected: it runs inside the payment transaction, so a notification could go out for a payment that later rolls back, and a listener exception would roll the payment back.
-- A broker now (RabbitMQ, named in §8). Deferred; see ADR-06.
+- **The broker is not built yet.** Until it is, the transport is in-process and the delivery guarantee is the weak one described in ADR-06. The report must not claim RabbitMQ is running; it may claim the transport is designed to move there and that the contract does not change.
+- The broker brings an operational dependency: a RabbitMQ container, credentials, and connection handling in docker compose. Docker compose is Person 1's area, so that part is theirs, not Person 4's.
+- Both consumers become asynchronous and must tolerate a duplicate delivery, which is the idempotency work in ADR-07.
+- Ordering across events is not guaranteed on a broker. Nothing in Notifications or Reconciliation may depend on seeing `SENT_TO_BILLER` before `COMPLETED`.
+- `PaymentEvent` is a published contract. Adding a field is safe if consumers ignore unknown fields; renaming one breaks both transports at once.
 
-## Traceability
-architecture.md §4, §8. PaymentEvent.java, SettlementFileReceived.java. NotificationObserver.java, NotificationStore.java, ReconciliationListener.java, AccountContactPort.java, PaymentsPort.java.
+## Inferred / to confirm
+
+- Whether the broker is a hard requirement of the brief or a plan the team set itself. `architecture.md` §8 and `stack-decision.md` both say Phase 2, but I have not read the brief's own wording. Person 1 owns docker compose, so they should confirm the scope.

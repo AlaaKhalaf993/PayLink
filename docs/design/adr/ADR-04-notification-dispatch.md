@@ -1,32 +1,28 @@
-# ADR-04: Notification dispatch with per-channel senders and three retries
+# ADR-04: Notification dispatch and retries
 
-Status: Accepted
-Deciders: team (Phase 2, Person 4 module)
-Note: module-level ADR. If the report carries only three ADRs, this file becomes a section of the modules document.
+- Status: Accepted
+- Module: `notifications` (owner: Person 4)
+- Related: FR-… (notification requirements), `NotificationDispatcher`
 
 ## Context
-FR-22 requires the customer to be told the amount, the reference, and, when a payment fails, the reason. Phase 2 has no real SMS, push or email gateway. Hard case 5 is the SMS provider being down: the payment must still complete. The old code sent from memory, retried inside the caller, and let a provider exception escape to the payment.
+
+A payment event has to produce a notification on the customer's channel without the notification's fate touching the payment. Providers fail: an SMS gateway can time out or return an error, and that must not roll back or delay a payment that already succeeded.
 
 ## Decision
-1. NotificationObserver reacts to PaymentEvent after the payment commits (ADR-02), creates a Notification row with status PENDING, and records the recipient.
-2. The message text comes from NotificationTemplates: amount, reference, and the failure reason for a failed payment.
-3. NotificationSenders picks one sender per channel (SmsSender, PushSender, EmailSender). All three are mocks that log; the interface is the port a real provider plugs into.
-4. NotificationDispatcher sends, and on failure retries up to three times with a short fixed backoff (200 ms today), then marks the row UNDELIVERED with failure_reason. retry_count is 0..3 (database CHECK), so a fully failed notification shows four attempts (the first plus three retries).
-5. Writes go through NotificationStore (REQUIRES_NEW), and the observer catches RuntimeException. Nothing a provider does reaches the payment.
+
+One `NotificationDispatcher` per delivery, holding one `NotificationSender` for the channel. `deliver` attempts the send, and on `NotificationSendException` it tries again, up to `MAX_RETRIES = 3` retries, so `MAX_ATTEMPTS = 4` in total. Every attempt calls `recordAttempt()`, so `retry_count` moves 0 → 3, matching the ER's maximum. A success marks the notification `SENT`; running out of attempts marks it `UNDELIVERED` with the failure reason.
+
+The dispatcher never rethrows. A provider failure ends as a stored value on the notification, not as an exception travelling back into the payment path.
+
+**These are notification retries only.** Payment retries do not exist in this codebase and are not part of the design: the payment state machine has no retry transition, and a payment that ends `FAILED` or `UNKNOWN` is settled through reconciliation, not by sending it to the biller again. Anything in the report that says "retries" should say "notification retries".
 
 ## Consequences
-- A dead SMS provider leaves the payment COMPLETED and the notification UNDELIVERED with a reason. That is hard case 5, covered by a test.
-- Every attempt is persisted, so support and the audit trail can answer "was the customer told, and how many times".
-- Swapping a mock for a real gateway is one class, no change in the observer or the template.
-- Retries are synchronous inside the listener, so a slow provider holds that thread. Acceptable with mocks; the fix is a scheduled retry, not a longer wait.
-- Four attempts and no dead-letter queue: a notification that fails four times is finished, not queued for later.
-- A crash between the PENDING write and the result write leaves a row that says nothing about what happened.
 
-## Alternatives considered
-- Send inline from the payment service. Rejected: it couples payments to notifications and puts a provider timeout on the money path.
-- Queue notifications and retry from a worker. Deferred: needs a scheduler or a broker, and Phase 2 has neither (ADR-06).
-- Fail the payment when the notification fails. Rejected: FR-22 and basic sense. The customer's money is not the provider's problem.
-- One generic sender with a channel switch. Rejected: every new channel would edit the dispatcher, and the glossary already names NotificationObserver as the pattern interface.
+- The attempts are immediate and in the same thread: four tries with no delay and no backoff. A provider that is down for more than a few milliseconds is not covered by the retry loop; it ends `UNDELIVERED`.
+- There is no scheduled re-send of an `UNDELIVERED` notification. Recovery is a human or a later feature, not this loop.
+- Because the dispatcher swallows the exception, a notification failure is invisible to the caller apart from the stored status. That is the point, but it also means nobody is paged: the record is the signal.
+- A broker (ADR-02) would move the retry out of the request thread entirely; until then the retry count is a property of the notification row, not of a queue.
 
-## Traceability
-FR-22, hard case 5, architecture.md §5. NotificationObserver.java, NotificationTemplates.java, NotificationSenders.java, NotificationDispatcher.java, NotificationStore.java, Notification.java, V3__notifications_recipient_and_reason.sql, NotificationDispatcherTest, NotificationRepositoryTest, NotificationTemplatesTest.
+## Not inferred
+
+The retry numbers and the swallow are in the code. The "no payment retries" statement follows from the state machine in `docs/patterns/state.md`, which has no retry transition.

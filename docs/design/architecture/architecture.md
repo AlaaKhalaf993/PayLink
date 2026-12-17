@@ -245,9 +245,55 @@ src/main/java/com/paylink/
 src/main/resources/db/migration/   (Flyway)
 ```
 
-## 8. Phase 2 evolution (for the ADRs)
+## 8.1 Broker topology and message shapes
 
-Notifications and Reconciliation move from in-process events to a broker (RabbitMQ in docker compose). The `PaymentEvent` contract stays the same, only the transport changes. Architecture decision records will compare: modular monolith vs services, in-process events vs broker, and shared database vs one schema per module.
+Written before the broker is built so both sides use the same names. Nothing here is implemented yet; the transport is still in-process (ADR-02).
+
+**Exchanges and queues.** Both exchanges are durable topics. Consumers acknowledge manually after their transaction commits, and the publisher confirms.
+
+| Event | Exchange | Routing key | Queue |
+|---|---|---|---|
+| `PaymentEvent` | `paylink.payments` | `payment.status.changed` | `paylink.notifications.payment-events` |
+| `SettlementFileReceived` | `paylink.settlements` | `settlement.file.received` | `paylink.reconciliation.settlement-files` |
+
+Each queue has a dead-letter exchange `paylink.dlx` and a queue `<queue>.dlq`, so a message the consumer keeps failing on is parked instead of retried forever.
+
+**`PaymentEvent` as JSON.** Field names match the record in `shared/PaymentEvent`. Amounts are strings with two decimals, never JSON numbers, because a float would lose the exactness `Money` guarantees.
+
+```json
+{
+"eventId": "01JB...",
+"paymentId": "8f14...",
+"accountId": "3c02...",
+"reference": "PAY-20261217-000123",
+"amount": "250.00",
+"newStatus": "COMPLETED",
+"failureReason": null,
+"occurredAt": "2026-12-17T22:30:00Z"
+}
+```
+
+`eventId` is new, and it is the reason to add it: with a broker the delivery is at-least-once (ADR-06), so the notification consumer needs a key to drop a redelivery. Without it a redelivered event sends the customer a second SMS.
+
+**`SettlementFileReceived` as JSON.** `fileRef` is new too; it is what makes the settlement key work.
+
+```json
+{
+"billerId": "a1...",
+"fileDate": "2026-12-17",
+"fileRef": "ELECTROCO-2026-12-17-01",
+"lines": [
+{ "billerReference": "ELC-778812", "amount": "250.00", "billerStatus": "SETTLED" }
+]
+}
+```
+
+**Two rules, written down.**
+
+- The same `(biller, date, fileRef)` is the same file: it is a duplicate and the second one is ignored, so a resend never reconciles twice.
+- Any new `fileRef` is processed, even on the same day, so a correction is not lost.
+
+**Ownership.** The `spring-boot-starter-amqp` dependency goes in `pom.xml`, which Person 3 owns. The publisher stays behind `PaymentEventPublisher` and gets a second implementation selected by configuration, so the in-memory transport stays the default and the e2e job stays green if RabbitMQ is down.
 
 ## 9. Decisions and open questions
 

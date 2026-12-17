@@ -3,7 +3,6 @@ package com.paylink.payments.adapter;
 import com.paylink.payments.FeePort;
 import com.paylink.payments.FraudPort;
 import com.paylink.payments.ServiceRulesPort;
-import com.paylink.payments.WalletPort;
 import java.math.BigDecimal;
 import java.util.List;
 import org.springframework.beans.factory.annotation.Value;
@@ -12,19 +11,14 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.transaction.PlatformTransactionManager;
-import org.springframework.transaction.support.TransactionTemplate;
 
-/** Database-backed ports, used until the accounts, fees and fraud modules provide their own. */
+/**
+ * Database-backed fee, fraud and service-rules ports. The wallet port is no longer here: the
+ * accounts module provides AccountsWalletPortAdapter, so a fallback would duplicate the ledger.
+ */
 @Configuration
 @ConditionalOnProperty(name = "paylink.payments.enabled", havingValue = "true")
 public class DemoPortsConfig {
-
-    @Bean
-    @ConditionalOnMissingBean(WalletPort.class)
-    public WalletPort walletPort(JdbcTemplate jdbc, PlatformTransactionManager tm) {
-        return new JdbcWalletPort(jdbc, new TransactionTemplate(tm));
-    }
 
     @Bean
     @ConditionalOnMissingBean(FeePort.class)

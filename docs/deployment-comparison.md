@@ -12,7 +12,7 @@ real decision.
 | Scaling | None. One machine, one instance of the app | Vertical only (bigger server) or manual copies behind a load balancer | Horizontal and automatic: more instances when load grows |
 | Setup effort | Lowest. Already working | Medium. Install Docker, secure the server, manage updates | Medium to high. Registry, networking, secrets, managed database |
 | Main risks | Laptop off or lost means PayLink is down; no backups unless we add them; not reachable by real billers | Single point of failure; we patch the OS and secure it ourselves; manual backups | Cost can grow without notice; provider lock-in; more moving parts to configure |
-| Rollback | Redeploy the previous image and re-run the health check | Same, by hand over SSH | Built in: route traffic back to the previous revision |
+| Rollback | Check out the previous commit (or `git revert`), run `docker compose up -d --build`, then check `/actuator/health` by hand. The pipeline does not keep tagged images, so there is no image to redeploy | Same, by hand over SSH | Built in: route traffic back to the previous revision |
 | Fit for PayLink | Course work, demos, development | A small pilot with real billers | Production with real money and growth |
 ## Points that matter for a payment system
 

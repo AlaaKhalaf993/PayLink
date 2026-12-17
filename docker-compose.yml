@@ -18,16 +18,35 @@ services:
 
   app:
     build: .
+    image: paylink-app:latest
     container_name: paylink-app
+    restart: unless-stopped
     ports:
       - "8081:8080"
     environment:
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB:-paylink}
       SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER:-paylink_user}
       SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:-paylink_password}
+      PAYLINK_PAYMENTS_ENABLED: ${PAYLINK_PAYMENTS_ENABLED:-true}
+      AQUACO_BASE_URL: http://aquaco-mock:8081
+      ELECTROCO_BASE_URL: http://electroco-mock:8082
+      ELECTROCO_SECRET: ${ELECTROCO_SECRET:-dev-secret}
+      TOPUPNET_BASE_URL: http://topupnet-mock:8083
     depends_on:
       postgres:
         condition: service_healthy
+      aquaco-mock:
+        condition: service_started
+      electroco-mock:
+        condition: service_started
+      topupnet-mock:
+        condition: service_started
+    healthcheck:
+      test: [ "CMD", "curl", "-fsS", "http://localhost:8080/actuator/health" ]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 40s
 
   aquaco-mock:
     image: eclipse-temurin:21
@@ -63,6 +82,6 @@ services:
       - "9083:8083"
     volumes:
       - ./mocks:/mocks:ro
-      
+
 volumes:
   postgres_data:

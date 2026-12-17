@@ -64,12 +64,9 @@ class RefundApplicationServiceIntegrationTest {
         assertThat(wallets.balances(customer.getId()).held().amount())
                 .isEqualByComparingTo("0.00");
         BigDecimal systemFees = jdbc.queryForObject(
-        "SELECT COALESCE(SUM(available_delta), 0) "
-                + "FROM ledger_entries "+ "WHERE payment_id = ? "
-                + "AND wallet_id = (" + "SELECT id FROM wallets WHERE wallet_type = 'SYSTEM'" + ")",
-        BigDecimal.class,
-        paymentId
-        );
+                "SELECT COALESCE(SUM(available_delta), 0) FROM ledger_entries le "
+                        + "JOIN wallets w ON w.id = le.wallet_id WHERE w.wallet_type = 'SYSTEM'",
+                BigDecimal.class);
         assertThat(systemFees).isEqualByComparingTo("0.00");
         Integer reversalsLinked = jdbc.queryForObject(
                 "SELECT COUNT(*) FROM ledger_entries WHERE refund_request_id = ? "

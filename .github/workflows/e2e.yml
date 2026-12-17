@@ -73,6 +73,16 @@ jobs:
       - name: Load the demo seed
         run: psql -h localhost -U paylink_user -d paylink -v ON_ERROR_STOP=1 -f scripts/demo-seed.sql
 
+      - name: Look up a bill before paying
+        run: |
+          response=$(curl -sS "http://localhost:8080/api/payments/inquiry?billerCode=ELECTROCO&serviceCode=ELECTRICITY&billerAccountRef=M-1")
+          echo "inquiry: $response"
+          echo "$response" | grep -q '"amountDue":180\.5' || {
+            echo "the inquiry did not return the bill"
+            tail -n 120 app.log
+            exit 1
+          }
+
       - name: Pay one bill end to end
         run: |
           response=$(curl -sS -X POST http://localhost:8080/api/payments \
@@ -88,8 +98,10 @@ jobs:
 
       - name: Show the ledger after the payment
         run: |
-          psql -h localhost -U paylink_user -d paylink -c "SELECT p.status, p.amount, p.fee_amount, p.total_amount FROM payments p;"
-          psql -h localhost -U paylink_user -d paylink -c "SELECT entry_type, available_delta, held_delta FROM ledger_entries ORDER BY created_at;"
+          psql -h localhost -U paylink_user -d paylink -c \
+            "SELECT p.status, p.amount, p.fee_amount, p.total_amount FROM payments p;"
+          psql -h localhost -U paylink_user -d paylink -c \
+            "SELECT entry_type, available_delta, held_delta FROM ledger_entries ORDER BY created_at;"
 
       - name: Upload the logs
         if: always()

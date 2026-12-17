@@ -8,7 +8,11 @@ import com.paylink.billers.BillerPayment;
 import com.paylink.shared.Money;
 import com.paylink.shared.PaymentEvent;
 import com.paylink.shared.Reference;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.time.Clock;
+import java.util.HexFormat;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -51,19 +55,30 @@ public class PaymentService implements BillerCallbackListener {
 
   /** Pays once per (account, idempotency key). */
   public Payment pay(PayCommand command) {
-    String requestHash = String.join("|",
+    String requestHash = sha256(String.join("|",
         String.valueOf(command.billerId()),
         String.valueOf(command.serviceId()),
         command.billerAccountRef(),
-        command.amount().amount().toPlainString());
+        command.amount().amount().toPlainString()));
     String paymentId = idempotency.execute(command.accountId(), command.idempotencyKey(),
         requestHash, () -> process(command).toString());
     return payments.findById(UUID.fromString(paymentId)).orElseThrow();
   }
 
+  private static String sha256(String text) {
+    try {
+      byte[] digest = MessageDigest.getInstance("SHA-256")
+          .digest(text.getBytes(StandardCharsets.UTF_8));
+      return HexFormat.of().formatHex(digest);
+    } catch (NoSuchAlgorithmException e) {
+      throw new IllegalStateException(e);
+    }
+  }
+
   private UUID process(PayCommand command) {
     BillerAdapter biller = billers.forBiller(command.billerId());
-    Payment payment = new Payment(UUID.randomUUID(), command.accountId(),
+    Payment payment = new Payment(UUID.randomUUID(), command.accountId(), command.billerId(),
+        command.serviceId(), command.billerAccountRef(), command.idempotencyKey(),
         new Reference(UUID.randomUUID().toString()), command.amount(), Money.of("0.00"),
         PaymentStatus.INITIATED, null);
     payments.save(payment);

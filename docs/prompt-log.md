@@ -351,30 +351,34 @@ Output format: scripts/demo-seed.sql and seed-demo.sh, plus a short list of what
 each script assumes already exists.
 ```
 
-### Entry 11 - End-to-end payment job in CI
+### Entry 11 - End-to-end payment job and the bill inquiry
 
 The request was given in the chat; this is the same request written as a structured prompt.
 
-```
-Role: You are a DevOps engineer adding the first end-to-end test to a project
-whose CI so far only proves that the application starts.
-
-Context: PayLink runs on Java 21 with Maven. Three mock biller services are plain
-Java programs in the repository. The app needs PostgreSQL. A demo seed script now
-exists. Nothing has ever paid a bill in CI.
-
-Constraints:
-- The job must start Postgres, the mock billers and the application, run the seed,
-  post one payment for ElectroCo meter M-1, and fail unless the final status is
-  COMPLETED.
-- It must run on a GitHub-hosted Ubuntu runner with no interactive login.
-- Do not add a dependency that the build does not already have.
-- If a bean is defined twice, remove the fallback, do not add a qualifier.
-- State clearly what the job does not prove.
-
-Output format: the workflow file, the exact assertions, and one line saying what a
-green run means.
-```
+  ```
+  Role: You are a backend engineer on a Spring Boot payment system, working on the
+  Payments module and the CI pipeline.
+  
+  Context: The repo is PayLink (Java 21, Spring Boot 4.2, PostgreSQL, Maven,
+  hexagonal modules: accounts, billers, catalog, payments, fees, notifications,
+  reconciliation). Payments is switched off behind paylink.payments.enabled. The
+  wallet port is implemented by accounts (AccountsWalletPortAdapter) and the fee
+  port by fees (FeeCalculationAdapter). Three mock billers live in mocks/ as single
+  .java files: AquaCo (XML, port 8081), ElectroCo (JSON + HMAC, port 8082, meter
+  M-1 owes 18050 piasters), TopUpNet (async, port 8083). The demo seed is
+  scripts/demo-seed.sql and creates customer 00000000-0000-0000-0000-0000000000d1
+  with 2000.00 EGP.
+  
+  Constraints:
+  - Prove one payment end to end without Docker on the developer machine.
+  - Do not change the original project files; only payments, the workflow and the seed.
+  - Never assert a payment worked from a green health check: the job must fail unless
+    the response carries status COMPLETED.
+  - Money stays BigDecimal/Money, never double.
+  - No comments in the code beyond Javadoc.
+  
+  Output format: the workflow file, the changed Java files, and the exact git commands.
+  ```
 
 ### Entry 12 - Bill inquiry endpoint and the endpoint count
 

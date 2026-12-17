@@ -65,6 +65,16 @@ public class PaymentService implements BillerCallbackListener {
     return payments.findById(UUID.fromString(paymentId)).orElseThrow();
   }
 
+  /** Settles a payment the biller never answered, from the settlement file or a re-query. */
+  public void resolveUnknown(UUID paymentId, boolean settled) {
+    Payment payment = payments.findById(paymentId)
+            .orElseThrow(() -> new IllegalArgumentException("Unknown payment " + paymentId));
+    if (payment.status() != PaymentStatus.UNKNOWN) {
+      return;
+    }
+    settle(payment, settled ? BillerOutcome.CONFIRMED : BillerOutcome.REFUSED);
+  }
+
   private static String sha256(String text) {
     try {
       byte[] digest = MessageDigest.getInstance("SHA-256")

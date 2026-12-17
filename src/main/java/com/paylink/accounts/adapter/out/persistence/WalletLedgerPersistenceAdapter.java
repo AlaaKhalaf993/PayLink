@@ -27,6 +27,7 @@ import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import jakarta.persistence.EntityManager;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -37,13 +38,16 @@ public class WalletLedgerPersistenceAdapter implements WalletLedgerPersistencePo
     private final LedgerEntryJpaRepository ledger;
     private final HoldJpaRepository holds;
     private final TopUpJpaRepository topUps;
+    private final EntityManager entityManager;
 
     public WalletLedgerPersistenceAdapter(WalletJpaRepository wallets,
-            LedgerEntryJpaRepository ledger, HoldJpaRepository holds, TopUpJpaRepository topUps) {
+            LedgerEntryJpaRepository ledger, HoldJpaRepository holds, TopUpJpaRepository topUps,
+            EntityManager entityManager) {
         this.wallets = wallets;
         this.ledger = ledger;
         this.holds = holds;
         this.topUps = topUps;
+        this.entityManager = entityManager;
     }
 
     @Override
@@ -82,7 +86,11 @@ public class WalletLedgerPersistenceAdapter implements WalletLedgerPersistencePo
     @Override
     @Transactional
     public LedgerEntry appendLedgerEntry(LedgerEntry entry) {
-        LedgerEntryEntity saved = ledger.save(LedgerEntryMapper.toEntity(entry));
+        LedgerEntryEntity saved =
+                ledger.save(LedgerEntryMapper.toEntity(entry));
+
+        entityManager.flush();
+
         return LedgerEntryMapper.toDomain(saved);
     }
 

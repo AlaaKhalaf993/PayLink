@@ -2,6 +2,7 @@ package com.paylink.catalog;
 
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.DecimalMin;
+import jakarta.validation.constraints.Digits;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
@@ -35,22 +36,22 @@ public final class CatalogDtos {
     /** Create a service under a biller. */
     public record ServiceRequest(
             @NotBlank @Size(max = 100) String name,
-            @NotNull @DecimalMin("0.01") BigDecimal minAmount,
-            @NotNull @DecimalMin("0.01") BigDecimal maxAmount,
+            @NotNull @DecimalMin("0.01") @Digits(integer = 17, fraction = 2) BigDecimal minAmount,
+            @NotNull @DecimalMin("0.01") @Digits(integer = 17, fraction = 2) BigDecimal maxAmount,
             @NotBlank @Size(max = 500) String reason) {
     }
 
     /** Edit a service. */
     public record ServiceUpdateRequest(
             @NotBlank @Size(max = 100) String name,
-            @NotNull @DecimalMin("0.01") BigDecimal minAmount,
-            @NotNull @DecimalMin("0.01") BigDecimal maxAmount,
+            @NotNull @DecimalMin("0.01") @Digits(integer = 17, fraction = 2) BigDecimal minAmount,
+            @NotNull @DecimalMin("0.01") @Digits(integer = 17, fraction = 2) BigDecimal maxAmount,
             @NotBlank @Size(max = 500) String reason) {
     }
 
     /** Enable or disable a biller or service. */
     public record StatusRequest(
-            boolean active,
+            @NotNull Boolean active,
             @NotBlank @Size(max = 500) String reason) {
     }
 

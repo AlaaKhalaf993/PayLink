@@ -1,0 +1,78 @@
+@startuml
+title PayLink - reconciliation path (FR-26): settlement file to difference report
+skinparam backgroundColor #FFFFFF
+skinparam defaultFontName Helvetica
+skinparam defaultFontSize 13
+skinparam sequenceMessageAlign left
+skinparam responseMessageBelowArrow true
+skinparam shadowing false
+skinparam ParticipantPadding 6
+skinparam BoxPadding 8
+skinparam sequenceGroupBodyBackgroundColor #FFFFFF
+skinparam sequenceGroupBorderThickness 1
+skinparam NoteBackgroundColor #FFF8DC
+skinparam NoteBorderColor #B8860B
+
+participant "Settlement parser\n(billers)\nNOT IN MAIN" as Billers #F8D7DA
+participant "Spring event bus" as Bus
+box "reconciliation" #EDF7ED
+participant "Reconciliation\nService\nREQUIRES_NEW" as RS
+participant "SettlementFile\nrepo" as SFR
+participant "SettlementRecord\nrepo" as SR
+participant "Report\nrepo" as RR
+participant "Difference\nrepo" as RD
+participant "PaymentsPort\n(StubPaymentsPort)" as PP
+end box
+
+Billers -> Bus : publishEvent(SettlementFileReceived)\nbillerId, fileDate, lines[]
+note right of Bus
+  The event record exists in shared and reconciliation reads it,
+  but nothing in main publishes it and nothing listens for it:
+  reconcile() is reached only from tests today.
+  DifferenceKind now has four values: the three from the ER plus UNKNOWN_REFERENCE.
+end note
+Bus -> RS : reconcile(event)
+RS -> SFR : findByBillerIdAndFileDate(billerId, fileDate)
+alt file already reconciled
+  SFR --> RS : existing SettlementFile
+  RS -> RR : findBySettlementFileId(file.id())
+  RR --> RS : the report of the first run
+  RS --> Bus : same report, nothing written twice
+else new file
+  RS -> SFR : save(new SettlementFile)
+  RS -> RR : save(new ReconciliationReport)
+  loop every SettlementLine in the file
+    RS -> SR : save(SettlementRecord:\nbillerReference, amount, billerStatus)
+    RS -> PP : findByReference(billerReference)
+    alt no payment with that reference
+      PP --> RS : empty
+      RS -> RD : difference UNKNOWN_REFERENCE\n(V4 widened the CHECK)
+    else payment found
+      RS -> SR : linkToPayment(paymentId), save
+      alt status UNKNOWN
+        RS -> PP : resolveUnknown(paymentId, true)
+        RS -> RS : matched + 1
+      else status FAILED
+        RS -> RS : difference SETTLED_BUT_FAILED
+      else amounts differ
+        RS -> RS : difference AMOUNT_MISMATCH
+      else amounts equal
+        RS -> RS : matched + 1
+      end
+    end
+  end
+  loop every payments.unknownPayments() not in the file
+    RS -> RS : difference UNKNOWN_NOT_IN_FILE
+    RS -> PP : resolveUnknown(paymentId, false)
+  end
+  RS -> RD : saveAll(differences)
+  RS -> RR : recordCounts(matched, mismatches), save
+  RS --> Bus : ReconciliationReport
+end
+note over PP
+  PaymentsPort is declared in reconciliation and implemented by payments
+  (the consumer owns the port). In main it is StubPaymentsPort:
+  findByReference returns empty, unknownPayments returns none,
+  resolveUnknown is a no-op.
+end note
+@enduml

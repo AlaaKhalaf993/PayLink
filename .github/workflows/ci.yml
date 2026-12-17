@@ -71,3 +71,41 @@ jobs:
 
       - name: Build Docker images
         run: docker compose build
+
+  smoke-test:
+    needs: build-and-test
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Start the whole stack
+        run: |
+          cp .env.example .env
+          docker compose up -d --build
+
+      - name: Wait for the health check
+        run: bash scripts/wait-healthy.sh
+
+      - name: Show logs when it failed
+        if: failure()
+        run: docker compose logs --tail 150
+
+      - name: Stop the stack
+        if: always()
+        run: docker compose down -v
+
+  deploy:
+    # Runs on main only, on the team laptop (self-hosted runner), once DEPLOY_ENABLED=true.
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.DEPLOY_ENABLED == 'true'
+    needs: [ build-and-test, build-image, smoke-test ]
+    runs-on: self-hosted
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Deploy, check health, roll back on failure
+        shell: bash
+        run: bash scripts/deploy.sh

@@ -2,6 +2,7 @@ package com.paylink.reconciliation;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -125,4 +126,19 @@ class ReconciliationServiceTest {
         verify(files, never()).save(any());
         verify(payments, never()).findByReference(any());
     }
+    @Test
+    void aLineWhoseReferenceWeDoNotKnowIsFlaggedAsUnknownReference() {
+        when(payments.findByReference("REF-6")).thenReturn(Optional.empty());
+
+        ReconciliationReport report = service.reconcile(fileWith("REF-6", "300.00"));
+
+        assertThat(report.matchedCount()).isZero();
+        assertThat(report.mismatchCount()).isEqualTo(1);
+        assertThat(savedDifferences()).hasSize(1);
+        assertThat(savedDifferences().get(0).differenceType())
+        .isEqualTo(DifferenceKind.UNKNOWN_REFERENCE);
+        assertThat(savedDifferences().get(0).paymentId()).isNull();
+        assertThat(savedDifferences().get(0).settlementRecordId()).isNotNull();
+        verify(payments, never()).resolveUnknown(any(), anyBoolean());
+        }
 }

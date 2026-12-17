@@ -14,6 +14,7 @@ import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.transaction.annotation.Transactional;
 
 /** Verifies a biller-specific promotion overrides its normal fee only in its date window. */
 @SpringBootTest(properties = "paylink.payments.enabled=false")
@@ -26,6 +27,7 @@ class FeePromotionIntegrationTest {
     private FeePort fees;
 
     @Test
+    @Transactional
     void promotionMakesOnlyTheChosenBillerFeeZeroDuringConfiguredPeriod() {
         String unique = UUID.randomUUID().toString();
         Account admin = accounts.save(new Account("Fee Admin", "+206" + suffix(unique),

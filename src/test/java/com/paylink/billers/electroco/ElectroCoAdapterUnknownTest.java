@@ -32,6 +32,10 @@ class ElectroCoAdapterUnknownTest {
         server = fake;
         return new ElectroCoAdapter(fake.baseUrl(), Duration.ofMillis(300), "test-secret");
     }
+        private ElectroCoAdapter adapterOver(FakeElectroCoServer fake, Duration timeout) {
+        server = fake;
+        return new ElectroCoAdapter(fake.baseUrl(), timeout, "test-secret");
+    }
 
     private static BillerPayment payment() {
         return new BillerPayment(
@@ -47,6 +51,19 @@ class ElectroCoAdapterUnknownTest {
         ElectroCoAdapter adapter = adapterOver(new FakeElectroCoServer().respondAfter(1500));
 
         assertThat(adapter.pay(payment())).isEqualTo(BillerOutcome.UNKNOWN);
+    }
+        @Test
+    void anAnswerAfterTwelveSecondsWithTheRealTenSecondTimeoutMeansUnknown()
+            throws IOException {
+        ElectroCoAdapter adapter = adapterOver(
+                new FakeElectroCoServer().respondAfter(12_000), Duration.ofSeconds(10));
+
+        long start = System.nanoTime();
+        BillerOutcome outcome = adapter.pay(payment());
+        Duration waited = Duration.ofNanos(System.nanoTime() - start);
+
+        assertThat(outcome).isEqualTo(BillerOutcome.UNKNOWN);
+        assertThat(waited).isBetween(Duration.ofSeconds(9), Duration.ofSeconds(12));
     }
 
     @Test

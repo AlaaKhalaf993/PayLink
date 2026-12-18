@@ -1,23 +1,22 @@
-# Strategy — fee calculation
+# Strategy — Fee Calculation in PayLink
 
-Where: `com.paylink.fees` (`FeeStrategy`, `FixedFeeStrategy`, `PercentageFeeStrategy`,
-`TieredFeeStrategy`, `FeeCalculationAdapter`).
-Owner: Person 1 (wallet and product). The payments module only sees the `FeePort` interface.
+**Module:** `fees`  
+**Package:** `com.paylink.fees`  
+**Payments boundary:** `com.paylink.payments.FeePort`
 
-## The problem
+## 1. Problem
 
-A service fee is not one formula. The brief needs at least three shapes at once:
+PayLink charges different fees depending on the biller and service. The current defaults are:
 
-- a fixed fee per bill (ElectroCo and AquaCo: 2.50 EGP),
-- a percentage with a floor (TopUpNet: 1.5% with a 1.00 EGP minimum),
-- a two-tier fee around a threshold (NetCo: 2.00 up to 200.00, 4.00 above it).
+- Electricity and water: fixed 2.50 EGP.
+- Mobile top-up: 1.5% of the payment, with a 1.00 EGP minimum.
+- Internet: 2.00 EGP for amounts up to and including 200.00 EGP, then 4.00 EGP above that threshold.
 
-The fee rule lives in the database (`fee_rules`), so the shape is data, not a compile-time
-decision. Adding a fourth shape must not touch the payment flow.
+A promotion can override the calculated fee for a biller. Active fee rules and promotions are stored in the database, so the payment flow should not need to change when fee values or shapes change.
 
-## Code before
+## 2. Code before
 
-The first working version had the shape decided by a switch inside one method:
+The earlier approach can be represented as one method choosing a formula with a switch:
 
 ```java
 BigDecimal fee;
@@ -31,29 +30,23 @@ switch (type) {
 return fee.setScale(2, RoundingMode.HALF_UP);
 ```
 
-It passes the tests, and that is exactly the trap. Every new shape edits the same method, the
-rounding rule is applied once at the end for all shapes, and a shape that needs its own rounding
-or its own validation has nowhere to put it. The method also cannot be tested shape by shape
-without rebuilding the whole rule record.
+This puts every formula and rounding decision in one method. It also risks treating an unsupported type as a zero fee, hiding bad configuration.
 
-## What was produced, and the critique
+## 3. Strategy design in the repository
 
-The fee module was written by Person 1 with AI assistance; the prompts for that module are in
-`docs/prompt-log.md`. What I can show as a real critique is from the payments side, tonight.
+`FeeStrategy` defines `BigDecimal calculate(BigDecimal paymentAmount)`. Each fee formula has its own implementation:
 
-The payments module still carried its own fee implementation (`JdbcFeePort`) behind
-`@ConditionalOnMissingBean(FeePort.class)`. It computed the same three shapes, but it did not
-read `promotions`, so a promotion would have been silently ignored, and it ordered rules
-differently. That is the classic outcome of a duplicated decision: two places that both claim
-to know the fee. We deleted `JdbcFeePort` and the bean, so `FeeCalculationAdapter` is the only
-implementation of `FeePort` in the application.
+| Strategy | Calculation |
+| --- | --- |
+| `FixedFeeStrategy` | Return the configured fixed amount. |
+| `PercentageFeeStrategy` | Calculate amount × percentage / 100, rounded to two decimals with `HALF_UP`, then apply the configured minimum. |
+| `TieredFeeStrategy` | Use the lower fee at or below the threshold and the upper fee above it. |
 
-The second critique is smaller and stays in the final code: the strategies do their own rounding
-(`HALF_UP` for the percentage, `UNNECESSARY` for the fixed and tiered fees). `UNNECESSARY` is
-deliberate. A fixed fee of 2.505 is a configuration bug, and it should fail loudly instead of
-being rounded into something nobody chose.
+`FeeCalculationAdapter` implements `payments.FeePort`. It looks up the active service and its biller, checks for a currently active promotion, then reads the newest active `fee_rules` row. A promotion's `fee_override` takes precedence. If no fee rule exists, the adapter uses the documented default for the biller's category. It maps the selected row to a strategy and returns the calculated amount as `Money`.
 
-## Final code
+Unknown fee types and unsupported categories throw `IllegalArgumentException`; they do not silently become a zero fee. Constructors validate strategy parameters. Fixed and tiered fees use `RoundingMode.UNNECESSARY` when setting two decimal places, so a configured amount such as 2.505 fails rather than being rounded without an explicit policy. Percentage fees use `HALF_UP`.
+
+## 4. Core strategy interface and example
 
 ```java
 public interface FeeStrategy {
@@ -76,23 +69,46 @@ public class PercentageFeeStrategy implements FeeStrategy {
 }
 ```
 
-The adapter picks the strategy from the rule row and applies it:
+The adapter selects the implementation based on the fee rule:
 
 ```java
-private FeeRule rule = rules.isEmpty() ? defaultRule(context.category()) : rules.get(0);
-return new Money(strategy(rule).calculate(amount.amount()));
+private static FeeStrategy strategy(FeeRule rule) {
+    return switch (rule.type()) {
+        case "FIXED" -> new FixedFeeStrategy(rule.fixed());
+        case "PERCENTAGE" -> new PercentageFeeStrategy(rule.percentage(), rule.minimum());
+        case "TIERED" -> new TieredFeeStrategy(rule.threshold(), rule.below(), rule.above());
+        default -> throw new IllegalArgumentException(
+                "Unsupported fee rule type " + rule.type());
+    };
+}
 ```
 
-## Why this is Strategy
+## 5. Why this is Strategy
 
-The context (`FeeCalculationAdapter`) holds a reference to the `FeeStrategy` interface and does
-not know which shape it got. Each shape is a class with its own constructor validation and its
-own rounding rule, and adding a shape means adding one class plus one line in the factory
-method, with no edit to the adapter, the payment service, or any existing test.
+The adapter is the context: it chooses a `FeeStrategy` from the database rule and delegates the calculation. Each strategy encapsulates one calculation and its validation/rounding behavior. Adding another fee formula can be done by adding an implementation and extending the mapping, without placing all formulas in the payment flow.
 
-## What it costs
+## 6. Repository map and configuration
 
-One class per shape, and the mapping from a database row to a strategy has to stay honest: if a
-rule row has a `fee_type` nobody handles, the factory must reject it rather than fall back to
-zero. The current code falls back to the category default when there is no rule at all, which is
-the documented behaviour, but it must not be confused with "unknown type".
+| Pattern part | File |
+| --- | --- |
+| Strategy interface | `src/main/java/com/paylink/fees/FeeStrategy.java` |
+| Concrete strategies | `FixedFeeStrategy.java`, `PercentageFeeStrategy.java`, `TieredFeeStrategy.java` in `com/paylink/fees` |
+| Context and `FeePort` adapter | `src/main/java/com/paylink/fees/FeeCalculationAdapter.java` |
+| Fee administration | `FeeConfigurationService.java`, `fees/web/FeeConfigurationController.java` |
+| Payments-facing port | `src/main/java/com/paylink/payments/FeePort.java` |
+
+`fee_rules` and `promotions` supply database-backed values. `FeeConfigurationController` and its service support administration. The seeded defaults and schema should be checked in migration `V5` when documenting exact deployment data.
+
+## 7. Duplication critique, checked against the current checkout
+
+`strategy-fees.md` says the payments-side `JdbcFeePort` and its bean were deleted, but the current local repository still contains `src/main/java/com/paylink/payments/adapter/JdbcFeePort.java`. The class is not referenced by `DemoPortsConfig` in the checked-out source, and the configured fee bean is `FeeCalculationAdapter` (`@Component`). Thus the source currently has a leftover alternate implementation class, but no second fee bean registered by that configuration. Keeping the unused class can still confuse maintainers; confirm it has no external references before removing it. The earlier claim that it was deleted does not match this checkout.
+
+## 8. Trade-offs and tests
+
+There is one implementation class per formula, and the adapter's database-row-to-strategy mapping must be updated when a new fee type is introduced. The database fallback when no rule exists is intentional; an unknown fee type is a configuration error and should fail explicitly.
+
+The repository's relevant tests are `FeeStrategiesTest`, `FeeCalculationAdapterTest`, and `FeePromotionIntegrationTest` under `src/test/java/com/paylink/fees/`. The README documents `./mvnw verify` as the full verification command.
+
+## 9. Assignment/report note
+
+The source documents ask the student to include the real pre-change code, the AI refactoring prompt and response from `docs/prompt-log.md`, and a personal critique. Those are assignment requirements, not facts to invent. The “Code before” section above is an illustrative reconstruction; replace or confirm it with the actual earlier code and prompt-log evidence before submission.

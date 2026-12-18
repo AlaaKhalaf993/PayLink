@@ -254,6 +254,7 @@ Written before the broker is built so both sides use the same names. Nothing her
 | Event | Exchange | Routing key | Queue |
 |---|---|---|---|
 | `PaymentEvent` | `paylink.payments` | `payment.status.changed` | `paylink.notifications.payment-events` |
+| `PaymentEvent` | `paylink.payments` | `payment.status.changed` | `paylink.fees.payment-events` |
 | `SettlementFileReceived` | `paylink.settlements` | `settlement.file.received` | `paylink.reconciliation.settlement-files` |
 
 Each queue has a dead-letter exchange `paylink.dlx` and a queue `<queue>.dlq`, so a message the consumer keeps failing on is parked instead of retried forever.

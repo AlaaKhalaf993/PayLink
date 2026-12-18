@@ -18,23 +18,20 @@ language: "what does this customer owe?" and "did the payment go through?".
 There is also the eighth hard case: adding a new biller must be integration plus configuration,
 and nothing else.
 
-## Code before
+## Code before (from the prompt log)
 
-The natural first version puts the protocol inside the payment service:
+There is no earlier version of this module in the repository: the integrations were written
+with the port first. What the log does show is the first AI answers, which were wrong:
 
-```java
-if (billerCode.equals("ELECTROCO")) {
-    // build JSON, sign it, POST to /v2/payments, read result
-} else if (billerCode.equals("AQUACO")) {
-    // build SOAP envelope, POST, parse XML
-} else if (billerCode.equals("TOPUPNET")) {
-    // POST, then wait for a callback
-}
-```
-
-Every protocol detail leaks into the module that owns money. A timeout in AquaCo, a signature
-bug in ElectroCo and a missing callback in TopUpNet are all edits to the payment service, and
-the three of them are tested through the payment flow instead of on their own.
+- 2026-12-08: asked what to build, the AI proposed a `BillerClient` interface with three
+  outcomes (CONFIRMED, REFUSED, NO_ANSWER). The glossary names the interface `BillerAdapter`
+  and architecture.md defines four outcomes (CONFIRMED, REFUSED, PENDING, UNKNOWN). The AI had
+  not seen either file, so the proposal was not used.
+- 2026-12-12: the first green commit of each `pay` threw `IllegalStateException` on a timeout
+  or unreadable answer, and treated any status other than the success one as REFUSED.
+  Written first as failing tests (commits `70f2539`, `12ac81c`, `b4c39d9`), then fixed so that
+  only an explicit success or refusal is trusted and everything doubtful is UNKNOWN
+  (commit `69a4acf` for AquaCo).
 
 ## What was produced, and the critique
 
@@ -63,6 +60,7 @@ The port:
 public interface BillerAdapter {
     BillInfo inquire(BillInquiry inquiry);
     BillerOutcome pay(BillerPayment payment);
+    default Optional<BillerOutcome> status(Reference reference) { return Optional.empty(); }
 }
 ```
 
@@ -104,3 +102,22 @@ without a restart. That is acceptable for this project and is written down as an
 rather than hidden. The map also means a typo in a biller code becomes an `UnknownBillerException`
 at request time, not at startup: a startup check that the seeded `billers.code` values all have
 an adapter would catch it earlier.
+
+## Evidence from the commit history and the log
+
+- TDD order on `feat/billers-aquaco`: test, then feat, then refactor. For the XML escaping, the
+  AI itself pointed out that the account number was put into the request unescaped; the
+  failing test is `70f2539`, the fix `4cc764b`, and the clean-up `43d7823` moved the XML
+  code into `AquaCoXml` with the tests unchanged.
+- The same mistake (an exception or a refusal instead of UNKNOWN) happened in all three
+  adapters on the first green, which is why the rule is written in the port and in
+  `docs/billers.md`, not left to each author.
+- The port later gained one method, `default Optional<BillerOutcome> status(Reference)`
+  (FR-13, added by Person 4 in `6120ab8`). It returns empty unless an adapter overrides it.
+  None of the three adapters does yet, so an UNKNOWN payment is not re-queried through the
+  adapters today and is left for reconciliation.
+- Seeded but not wired: migration V2 inserts the biller `NETCO`, and `BillerConfig` has no
+  adapter for it. A payment to NETCO would fail with `UnknownBillerException` at request
+  time. This is the typo/forgotten-biller risk above, present in the project right now.
+- Hard case 8 is checked by `NewBillerTest` (a new adapter is registered in the map and no
+  existing class changes). It did not fail first, because the behaviour already existed.

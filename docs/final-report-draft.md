@@ -64,7 +64,7 @@ The 8-state machine has 9 allowed transitions. `COMPLETED`, `REJECTED`, and `REF
 
 The current Compose stack includes RabbitMQ 4 and sets `PAYLINK_BROKER_ENABLED=true`, while the default Spring configuration can remain in-process. The intended topology uses durable exchanges `paylink.payments` and `paylink.settlements`, separate consumer queues, dead-letter exchange `paylink.dlx`, publisher confirms and manual consumer acknowledgement. `PaymentEvent` uses `eventId` for dedupe and `SettlementFileReceived` uses `fileRef` for settlement-file identity.
 
-RabbitMQ configuration and consumer classes are present, but the inspected CI run #430 smoke log is not valid passing evidence: the request used `meter-1` while the ElectroCo mock only accepts `M-1`, so the payment returned `UNKNOWN`; additionally, Jackson serialized the derived `isFailure()` helper as an unexpected `failure` property, causing both payment-event consumers to reject the message, and the notifications table remained empty. The workflow still reported success because it did not assert the payment status or notification count. A corrective branch/PR (`fix/rabbitmq-payment-event-json`, PR #99) adds `@JsonIgnore`, a JSON round-trip regression test, the valid mock meter reference, and explicit smoke assertions. Broker end-to-end remains **unverified** until that PR's strengthened CI smoke test passes.
+RabbitMQ configuration and consumer classes are present. The first inspected smoke run (#430) exposed two defects: its request used `meter-1` although the ElectroCo mock accepts `M-1`, and Jackson serialized the derived `isFailure()` helper as an unexpected `failure` property. Both consumers rejected the event and no notification row was stored; the old workflow still reported success because it did not assert the payment status or notification count. PR #99 fixes the JSON contract with `@JsonIgnore`, adds a serialization round-trip regression test, uses the valid mock meter, and makes the smoke test assert `COMPLETED` plus a persisted notification. **Verified after the fix:** CI run #435 completed the payment as `COMPLETED`, found 1 notification row, and logged the SMS sender handling the completed payment. This is direct RabbitMQ broker-path evidence, not just proof that the broker container started.
 
 ## 3. Design Patterns Catalogue
 
@@ -102,20 +102,20 @@ The README is now stale: it still describes roughly 65% coverage and a 0.60 gate
 
 `docs/performance.md` defines NFR-02 as 100 payments/second for 60 seconds, about 6,000 payments. The seed creates 200 verified accounts with 500 EGP wallets, and the Java 21 virtual-thread generator reports outcome count, throughput and p50/p95/p99 latency. It passes only if at least 95% reach COMPLETED and achieved throughput is at least 95% of target.
 
-| Metric            | Target           | Measured                                |
-| ----------------- | ---------------- | --------------------------------------- |
-| Payments attempted | 6,000 | 6,000 (all ended in HTTP timeout) |
-| Reached COMPLETED | >= 5,700 | 0 |
-| Throughput | >= 95 payments/s | 16.4 payments/s |
-| p50 latency | Not specified | 29,999 ms |
-| p95 latency | Not specified | 30,000 ms |
-| p99 latency | Not specified | 30,000 ms |
+| Run | Configuration / validity | Outcomes | Throughput | p50 / p95 / p99 |
+| --- | --- | --- | --- | --- |
+| Baseline [#503897](https://github.com/AlaaKhalaf993/PayLink/actions/runs/50389731473) | Pool 10; original fixture | 6,000 HTTP timeouts; 0 COMPLETED | 16.4/s | 29,999 / 30,000 / 30,000 ms |
+| Pool-size experiment [#504101](https://github.com/AlaaKhalaf993/PayLink/actions/runs/50410181767) | Pool 30; fixture still invalid and burst-grouped | 573 HTTP 500 `NO_STATUS`; 5,427 `HttpTimeoutException`; 0 COMPLETED | 16.5/s | 29,999 / 30,000 / 30,001 ms |
 
-**Recorded run:** [NFR-02 GitHub Actions run 50389731473](https://github.com/AlaaKhalaf993/PayLink/actions/runs/50389731473), executed against `main` commit `1175a3a44d60687264527affc91d1dd0ce2c057b` on 2026-12-18. The job initialized PostgreSQL, started all three mock billers, built and health-checked the application, and seeded 200 accounts successfully. The load generator then reported `ERROR HttpTimeoutException 6000`, elapsed time 364.98 s, and failed NFR-02.
+**Recorded baseline:** [NFR-02 GitHub Actions run 50389731473](https://github.com/AlaaKhalaf993/PayLink/actions/runs/50389731473), executed against `main` commit `1175a3a44d60687264527affc91d1dd0ce2c057b` on 2026-12-18. PostgreSQL, all three mock billers, application startup and the 200-account seed succeeded. The load generator reported `ERROR HttpTimeoutException 6000`, elapsed time 364.98 s, and failed NFR-02.
 
-**Observed bottleneck from the uploaded `load-test-logs` artifact:** application log entries show `CannotGetJdbcConnectionException` and HikariCP connection-pool exhaustion: `total=10, active=10, idle=0, waiting=199`; connection acquisition timed out after 30 seconds. This is direct evidence of database-connection pool saturation under this run. It does not by itself establish whether the underlying cause is pool sizing, long-running/blocked transactions, slow queries, or another connection-retention issue; those need profiling before tuning.
+**Pool-size experiment:** [run 50410181767](https://github.com/AlaaKhalaf993/PayLink/actions/runs/50410181767), on commit `280cc2c04fb784100423973eee5ca046cfc5719c`, also failed. Its uploaded log reports 6,000 attempts, 573 `500 NO_STATUS`, 5,427 `HttpTimeoutException`, elapsed 362.54 s, 16.5 payments/s, p50 29,999 ms, p95 30,000 ms and p99 30,001 ms. Hikari reached `total=30, active=30, idle=0, waiting=200`; acquisition timed out after 10 seconds. Leak detection triggered after 20 seconds. Startup also logged that `spring.jpa.open-in-view` was enabled by default. The leak stack originates at the JPA transaction opened for `JdbcPaymentRepository.save`; the payment flow then performs synchronous biller HTTP work. This makes request-scoped EntityManager/connection retention the primary hypothesis, but only the corrected rerun can validate it.
 
-**Conclusion:** NFR-02 is currently **not met**. Do not report the performance requirement as passed. Investigate transaction/connection hold times, SQL query and lock behavior, and HikariCP sizing against PostgreSQL capacity; then rerun the same 100/s, 60-second scenario and record the new result. The load test is on demand through `.github/workflows/load.yml`; it is not a pull-request gate.
+**Test-fixture defects found in run #2:** the generator sent `billerAccountRef=meter-load`, which the ElectroCo mock does not recognize (it supports `M-1` and `M-2`), and grouped 30 consecutive requests onto each wallet instead of spreading them across the 200 accounts. These defects can cause `UNKNOWN` outcomes and artificial wallet-lock bursts, so run #2 is diagnostic evidence, not a valid acceptance run.
+
+**Current corrective branch:** `fix/load-test-db-pool`, head `5d2b65a0eb1e2ac6a28e2fc70e0ed9c36c7c6505` (PR #101), disables Open EntityManager in View, disables SQL logging by default, uses valid meter `M-1`, and distributes requests round-robin across the 200 seeded wallets. Its CI is pending, and a new manual NFR-02 run on this exact head is still required.
+
+**Conclusion:** NFR-02 remains **not met**. Neither pool-size experiment passed; do not claim otherwise.
 
 ## 5. Change Request — ElectroCo v2
 
@@ -216,11 +216,11 @@ Lessons:
 - [x] Local `mvnw.cmd clean verify`: 325 tests, 0 failures/errors/skips; 77.87% line coverage; 70% gate passed (2026-12-18 16:26:45 +02:00).
 - [x] GitHub Actions `main` CI: 327 tests, 0 failures/errors/skips; JaCoCo gate passed; Checkstyle 0 violations; image build and smoke-test passed (run #424).
 - [x] HC-2 real-delay test: `PaymentUnknownWithRealDelayTest` passed in CI run #430; test duration 12.16 seconds; the 10-second biller timeout leaves payment `UNKNOWN` and preserves the wallet hold.
-- [x] Ran the on-demand 100/s load workflow for 60 seconds (run 50389731473); it failed NFR-02: 6,000 HTTP timeouts, 16.4 payments/s, p50 29,999 ms, p95/p99 30,000 ms. Artifact logs show HikariCP pool exhaustion (10/10 connections active, 199 waiting). [ ] Investigate and rerun after fixing the bottleneck.
+- [x] Ran two on-demand NFR-02 experiments (#503897 and #504101); both failed. Run #504101 on pool size 30 recorded 573 HTTP 500 responses, 5,427 timeouts, 16.5 payments/s, Hikari 30/30 active and 200 waiting, plus leak-detection warnings. The latest corrective code is on PR #101; a fresh manual run on its head commit is still required.
 - [ ] [TODO: attach the final RabbitMQ broker smoke/e2e evidence.]
 - [ ] [TODO: paste the submitted branch/tag `git diff --stat <base>...<change>` output.]
 - [ ] [TODO: reconcile the prompt-log taxonomy for all dated entries.]
-- [x] CI evidence: [PayLink CI run #430](https://github.com/AlaaKhalaf993/PayLink/actions/runs/50409241270) on `fix/load-test-db-pool` commit `280cc2c` — 327 tests, 0 failures/errors/skips, Checkstyle 0 violations, JaCoCo gate passed, Docker image build and smoke job reported success; deployment was skipped. The smoke log was subsequently inspected and found to contain the RabbitMQ/notification defects documented above, so its green job result is not accepted as proof of broker delivery. Test and coverage artifacts were uploaded.
+- [x] CI evidence: [PayLink CI run #435](https://github.com/AlaaKhalaf993/PayLink/actions/runs/50410919066) on PR #99 — 328 tests, 0 failures/errors/skips, Checkstyle 0 violations, JaCoCo gate passed, Docker image build passed, and the strengthened RabbitMQ smoke test passed; deployment was skipped. The smoke log confirms a `COMPLETED` payment, 1 persisted notification row, and SMS sender handling. Test and coverage artifacts were uploaded.
 - [ ] Screenshot: `/actuator/health`, Swagger UI or API payment response.
 - [ ] Screenshot: Docker Compose stack with PostgreSQL and RabbitMQ running.
 - [ ] Screenshot: JaCoCo summary and Maven verify success.

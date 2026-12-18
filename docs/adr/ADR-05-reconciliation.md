@@ -1,6 +1,6 @@
 # ADR-05: Reconciliation of a settlement file
 
-- Status: Accepted; one decision recorded but not yet implemented
+- Status: Accepted and implemented as of 18 Dec 2026: the key is (biller, file date, file reference), carried on `SettlementFileReceived` with a column and a unique constraint.
 - Module: `reconciliation` (owner: Person 4)
 - Related: ADR-07 (idempotency)
 

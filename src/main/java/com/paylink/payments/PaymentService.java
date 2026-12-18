@@ -33,15 +33,15 @@ public class PaymentService implements BillerCallbackListener {
 
   /** Creates the service. */
   public PaymentService(
-      IdempotencyService idempotency,
-      PaymentRepository payments,
-      ServiceRulesPort serviceRules,
-      FeePort fees,
-      FraudPort fraud,
-      WalletPort wallet,
-      BillerAdapters billers,
-      PaymentEventPublisher events,
-      Clock clock) {
+          IdempotencyService idempotency,
+          PaymentRepository payments,
+          ServiceRulesPort serviceRules,
+          FeePort fees,
+          FraudPort fraud,
+          WalletPort wallet,
+          BillerAdapters billers,
+          PaymentEventPublisher events,
+          Clock clock) {
     this.idempotency = idempotency;
     this.payments = payments;
     this.serviceRules = serviceRules;
@@ -56,19 +56,29 @@ public class PaymentService implements BillerCallbackListener {
   /** Pays once per (account, idempotency key). */
   public Payment pay(PayCommand command) {
     String requestHash = sha256(String.join("|",
-        String.valueOf(command.billerId()),
-        String.valueOf(command.serviceId()),
-        command.billerAccountRef(),
-        command.amount().amount().toPlainString()));
+            String.valueOf(command.billerId()),
+            String.valueOf(command.serviceId()),
+            command.billerAccountRef(),
+            command.amount().amount().toPlainString()));
     String paymentId = idempotency.execute(command.accountId(), command.idempotencyKey(),
-        requestHash, () -> process(command).toString());
+            requestHash, () -> process(command).toString());
     return payments.findById(UUID.fromString(paymentId)).orElseThrow();
+  }
+
+  /** Settles a payment the biller never answered, from the settlement file or a re-query. */
+  public void resolveUnknown(UUID paymentId, boolean settled) {
+    Payment payment = payments.findById(paymentId)
+            .orElseThrow(() -> new IllegalArgumentException("Unknown payment " + paymentId));
+    if (payment.status() != PaymentStatus.UNKNOWN) {
+      return;
+    }
+    settle(payment, settled ? BillerOutcome.CONFIRMED : BillerOutcome.REFUSED);
   }
 
   private static String sha256(String text) {
     try {
       byte[] digest = MessageDigest.getInstance("SHA-256")
-          .digest(text.getBytes(StandardCharsets.UTF_8));
+              .digest(text.getBytes(StandardCharsets.UTF_8));
       return HexFormat.of().formatHex(digest);
     } catch (NoSuchAlgorithmException e) {
       throw new IllegalStateException(e);
@@ -77,33 +87,49 @@ public class PaymentService implements BillerCallbackListener {
 
   private UUID process(PayCommand command) {
     BillerAdapter biller = billers.forBiller(command.billerId());
-    Payment payment = new Payment(UUID.randomUUID(), command.accountId(), command.billerId(),
-        command.serviceId(), command.billerAccountRef(), command.idempotencyKey(),
-        new Reference(UUID.randomUUID().toString()), command.amount(), Money.of("0.00"),
-        PaymentStatus.INITIATED, null);
-    payments.save(payment);
+    Payment payment = store(newPayment(command));
 
-    Optional<String> refusal = serviceRules
-        .rejectionReason(command.serviceId(), command.amount())
-        .or(() -> fraud.rejectionReason(command.accountId(), command.amount()));
+    Optional<String> refusal = refusalFor(command);
     if (refusal.isPresent()) {
       reject(payment, refusal.get());
       return payment.id();
     }
 
-    payment = payment.withFee(fees.feeFor(command.serviceId(), command.amount()));
-    Money total = payment.amount().add(payment.fee());
-    if (!wallet.placeHold(payment.accountId(), payment.id(), total)) {
+    Optional<Payment> reserved = reserveFunds(payment, command);
+    if (reserved.isEmpty()) {
       reject(payment, "Insufficient balance");
       return payment.id();
     }
-    payment = store(payment.move(PaymentTrigger.HOLD_PLACED));
-    payment = store(payment.move(PaymentTrigger.REQUEST_SENT));
 
-    BillerPayment request = new BillerPayment(payment.reference(), command.billerId(),
-        command.serviceId(), command.billerAccountRef(), command.amount());
-    settleSafely(payment, send(biller, request));
-    return payment.id();
+    settleSafely(reserved.get(), send(biller, request(reserved.get(), command)));
+    return reserved.get().id();
+  }
+
+  private Payment newPayment(PayCommand command) {
+    return new Payment(UUID.randomUUID(), command.accountId(), command.billerId(),
+            command.serviceId(), command.billerAccountRef(), command.idempotencyKey(),
+            new Reference(UUID.randomUUID().toString()), command.amount(), Money.of("0.00"),
+            PaymentStatus.INITIATED, null);
+  }
+
+  private Optional<String> refusalFor(PayCommand command) {
+    return serviceRules.rejectionReason(command.serviceId(), command.amount())
+            .or(() -> fraud.rejectionReason(command.accountId(), command.amount()));
+  }
+
+  private Optional<Payment> reserveFunds(Payment payment, PayCommand command) {
+    Payment priced = payment.withFee(fees.feeFor(command.serviceId(), command.amount()));
+    Money total = priced.amount().add(priced.fee());
+    if (!wallet.placeHold(priced.accountId(), priced.id(), total)) {
+      return Optional.empty();
+    }
+    Payment held = store(priced.move(PaymentTrigger.HOLD_PLACED));
+    return Optional.of(store(held.move(PaymentTrigger.REQUEST_SENT)));
+  }
+
+  private BillerPayment request(Payment payment, PayCommand command) {
+    return new BillerPayment(payment.reference(), command.billerId(), command.serviceId(),
+            command.billerAccountRef(), command.amount());
   }
 
   private BillerOutcome send(BillerAdapter biller, BillerPayment request) {
@@ -135,7 +161,7 @@ public class PaymentService implements BillerCallbackListener {
       }
       case REFUSED -> {
         Payment failed = store(payment.move(PaymentTrigger.BILLER_REFUSED)
-            .because("Refused by the biller"));
+                .because("Refused by the biller"));
         wallet.releaseHold(failed.id());
         publish(failed);
         store(failed.move(PaymentTrigger.HOLD_RELEASED));
@@ -155,7 +181,7 @@ public class PaymentService implements BillerCallbackListener {
   public synchronized void onBillerResult(Reference reference, BillerOutcome outcome) {
     Optional<Payment> found = payments.findByReference(reference);
     boolean open = found.isPresent()
-        && (found.get().status() == PaymentStatus.SENT_TO_BILLER
+            && (found.get().status() == PaymentStatus.SENT_TO_BILLER
             || found.get().status() == PaymentStatus.UNKNOWN);
     if (!open) {
       LOG.log(System.Logger.Level.INFO, "Ignored biller result for " + reference.value());
@@ -175,6 +201,6 @@ public class PaymentService implements BillerCallbackListener {
 
   private void publish(Payment payment) {
     events.publish(new PaymentEvent(payment.id(), payment.accountId(), payment.reference(),
-        payment.amount(), payment.status().name(), payment.failureReason(), clock.instant()));
+            payment.amount(), payment.status().name(), payment.failureReason(), clock.instant()));
   }
 }

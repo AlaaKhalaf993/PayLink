@@ -9,7 +9,8 @@ import java.util.UUID;
 * Published by billers when a settlement file has been parsed.
 * Consumed by reconciliation. Lives in shared so no module imports another module.
 */
-public record SettlementFileReceived(UUID billerId, Instant fileDate, List<SettlementLine> lines) {
+public record SettlementFileReceived(UUID billerId, Instant fileDate, String fileRef,
+List<SettlementLine> lines) {
 
 public SettlementFileReceived {
 if (billerId == null) {
@@ -17,6 +18,9 @@ throw new IllegalArgumentException("billerId is required");
 }
 if (fileDate == null) {
 throw new IllegalArgumentException("fileDate is required");
+}
+if (fileRef == null || fileRef.isBlank()) {
+throw new IllegalArgumentException("fileRef is required");
 }
 if (lines == null || lines.isEmpty()) {
 throw new IllegalArgumentException("lines are required");

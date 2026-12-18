@@ -1,0 +1,76 @@
+# Performance test (NFR-02)
+
+NFR-02 asks for 100 payments per second for one minute against the mock billers, which is about
+6000 payments, with the measured throughput and the results kept in the report.
+
+## What runs
+
+- `scripts/load/load-seed.sql` creates 200 verified customers, each with one wallet holding
+  500.00 EGP. Thirty payments of 12.50 fit inside both that balance and the 20000.00 daily limit
+  for a verified account, so no payment is refused for a reason the test is not measuring.
+- `scripts/load/PaymentLoadTest.java` is the load generator. It is one file with no dependencies,
+  run directly by Java 21. It schedules the requests on a fixed clock, sends them from virtual
+  threads, and reports the outcomes, the achieved throughput and the p50, p95 and p99 latency. It
+  exits with 0 only when at least 95% of the payments reach COMPLETED and the achieved throughput
+  is at least 95% of the target.
+- `scripts/load/run-load-test.sh` applies the seed and runs the generator against a local stack.
+
+## Running it in CI (recommended)
+
+`.github/workflows/load.yml` runs on demand. In GitHub: Actions, then "NFR-02 load test", then
+"Run workflow". It starts Postgres, the three mock billers and the application, loads the
+load-test customers, runs the generator and prints the numbers into the job summary.
+
+The run takes about four minutes, and it is not part of the pull-request checks, so a load run
+never blocks a merge.
+
+## Running it locally
+
+The stack has to be up first:
+
+    cp .env.example .env
+    docker compose up --build
+    bash scripts/wait-healthy.sh
+
+Then:
+
+    bash scripts/load/run-load-test.sh
+
+Optional arguments, in order: base URL, payments per second, seconds, number of accounts.
+
+    bash scripts/load/run-load-test.sh http://localhost:8081 100 60 200
+
+The generator can also be run on its own against any environment, without Docker:
+
+    java scripts/load/PaymentLoadTest.java http://localhost:8081 100 60 200
+
+## What the numbers mean
+
+- Outcomes: every payment should answer `200 COMPLETED`. A `200 UNKNOWN` means the mock biller did
+  not answer inside the timeout, which is a real signal, not a test bug. A `422` means the wallet,
+  the service or the amount was refused.
+- Throughput: the target is 100 payments per second. Below that, the generator could not keep its
+  own schedule, and the report says so instead of rounding up.
+- Latency: the time from sending the request to reading the answer, in milliseconds, for the whole
+  payment call including the biller round trip.
+
+## Results
+
+| Metric | Target | Measured |
+|---|---|---|
+| Payments sent | 6000 | |
+| Reached COMPLETED | at least 5700 | |
+| Throughput | 100 per second | |
+| p50 latency | not specified | |
+| p95 latency | not specified | |
+| p99 latency | not specified | |
+
+The row values come from the generator's own output, pasted unchanged. A run that misses the
+target is recorded as a miss, with the reason from the outcomes table.
+
+## Why the load test seeds its own customers
+
+The demo customer from `scripts/demo-seed.sql` holds 2000.00 EGP and the daily limit for a
+verified account is 20000.00. One customer can therefore carry about 11 payments of 182.50, not
+6000. The load seed creates separate customers for the test instead of raising the limits, because
+raising a limit to make a test pass measures the test, not the system.

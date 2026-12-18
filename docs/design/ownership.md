@@ -14,10 +14,11 @@ Each module has exactly one owner. The owner answers for its code, its tests and
 | reconciliation        | com.paylink.reconciliation             | Mariam Mohamed Ali | settlement_files, settlement_records, reconciliation_reports, reconciliation_differences | none                   | SettlementFileReceived    | not started                                       |
 | audit (cross-cutting) | com.paylink.shared (`AuditLogService`) | Alaa               | audit_logs                                                                               | none                   | none                      | implemented                                       |
 
-Rules: a module reads and writes only its own tables; other modules talk to it through its public interface or an event.
+Rules: a module reads and writes only its own tables; other modules talk to it through its public interface or an event. Nine files break the first rule today and they are listed in architecture.md section 4.4, so the report should not claim the rule holds without that caveat.
 
 Documented exceptions to the rule above (read-only SQL, no writes to another module's table):
 
 - `accounts` reads `payments.fee_amount` and `payments.customer_account_id` when a hold is captured, because `WalletPort.captureHold(paymentId)` carries no fee.
 - `fees` reads `billers`, `biller_services` (service code to biller) and, for commission, `payments.agent_account_id`.
 - `fraud` reads `payments` (daily total and velocity count) and `accounts` (verification level, block status).
+

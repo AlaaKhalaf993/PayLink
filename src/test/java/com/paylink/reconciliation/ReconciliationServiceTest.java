@@ -33,7 +33,8 @@ class ReconciliationServiceTest {
     @BeforeEach
     void setUp() {
         service = new ReconciliationService(files, records, reports, differences, payments);
-        when(files.findByBillerIdAndFileDate(any(), any())).thenReturn(Optional.empty());
+        when(files.findByBillerIdAndFileDateAndBillerFileRef(any(), any(), any()))
+                .thenReturn(Optional.empty());
         when(files.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
         when(records.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
         when(reports.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
@@ -42,6 +43,7 @@ class ReconciliationServiceTest {
 
     private SettlementFileReceived fileWith(String reference, String amount) {
         return new SettlementFileReceived(UUID.randomUUID(), Instant.parse("2026-12-11T00:00:00Z"),
+                "FILE-1",
                 List.of(new SettlementLine(reference, new BigDecimal(amount), "SETTLED")));
     }
 
@@ -99,7 +101,6 @@ class ReconciliationServiceTest {
         verify(payments).resolveUnknown(paymentId, false);
     }
 
-
     @Test
     void anAmountMismatchIsFlagged() {
         when(payments.findByReference("REF-4"))
@@ -114,19 +115,6 @@ class ReconciliationServiceTest {
     }
 
     @Test
-    void aFileThatWasAlreadyReconciledIsNotProcessedTwice() {
-        SettlementFile existingFile = new SettlementFile(UUID.randomUUID(), Instant.now());
-        ReconciliationReport existingReport = new ReconciliationReport(existingFile.id());
-        when(files.findByBillerIdAndFileDate(any(), any())).thenReturn(Optional.of(existingFile));
-        when(reports.findBySettlementFileId(existingFile.id())).thenReturn(Optional.of(existingReport));
-
-        ReconciliationReport report = service.reconcile(fileWith("REF-5", "50.00"));
-
-        assertThat(report).isSameAs(existingReport);
-        verify(files, never()).save(any());
-        verify(payments, never()).findByReference(any());
-    }
-    @Test
     void aLineWhoseReferenceWeDoNotKnowIsFlaggedAsUnknownReference() {
         when(payments.findByReference("REF-6")).thenReturn(Optional.empty());
 
@@ -136,9 +124,36 @@ class ReconciliationServiceTest {
         assertThat(report.mismatchCount()).isEqualTo(1);
         assertThat(savedDifferences()).hasSize(1);
         assertThat(savedDifferences().get(0).differenceType())
-        .isEqualTo(DifferenceKind.UNKNOWN_REFERENCE);
+                .isEqualTo(DifferenceKind.UNKNOWN_REFERENCE);
         assertThat(savedDifferences().get(0).paymentId()).isNull();
         assertThat(savedDifferences().get(0).settlementRecordId()).isNotNull();
         verify(payments, never()).resolveUnknown(any(), anyBoolean());
-        }
+    }
+
+    @Test
+    void aFileThatWasAlreadyReconciledIsNotProcessedTwice() {
+        SettlementFile existingFile = new SettlementFile(UUID.randomUUID(), Instant.now(), "FILE-1");
+        ReconciliationReport existingReport = new ReconciliationReport(existingFile.id());
+        when(files.findByBillerIdAndFileDateAndBillerFileRef(any(), any(), any()))
+                .thenReturn(Optional.of(existingFile));
+        when(reports.findBySettlementFileId(existingFile.id())).thenReturn(Optional.of(existingReport));
+
+        ReconciliationReport report = service.reconcile(fileWith("REF-5", "50.00"));
+
+        assertThat(report).isSameAs(existingReport);
+        verify(files, never()).save(any());
+        verify(payments, never()).findByReference(any());
+    }
+
+    @Test
+    void aSecondFileForTheSameBillerAndDayIsProcessed() {
+        when(payments.findByReference("REF-7"))
+                .thenReturn(Optional.of(new PaymentView(UUID.randomUUID(), "COMPLETED",
+                        new BigDecimal("40.00"))));
+
+        ReconciliationReport report = service.reconcile(fileWith("REF-7", "40.00"));
+
+        assertThat(report.matchedCount()).isEqualTo(1);
+        verify(files).save(any());
+    }
 }

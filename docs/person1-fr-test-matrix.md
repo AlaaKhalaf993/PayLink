@@ -1,0 +1,31 @@
+# Person 1: FR to test table
+
+Status column: **Written** means a test exists in the repository; it has not been
+run by the author of this file (no Maven access). Replace with PASS after
+`./mvnw clean verify` is green on CI.
+
+| FR / Hard case               | What is checked                                      | Test class: method                                                                                                                                                                                         |
+| ---------------------------- | ---------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| FR-1 register, BASIC level   | basic level, hashed password, customer wallet, audit | `AccountApplicationServiceTest.customerRegistersWithBasicLevelAHashedPasswordAndACustomerWallet`; `duplicateMobileNumberOrEmailIsRejectedWithoutSaving`; `shortPasswordAndStaffRolesCannotBeRegistered`    |
+| FR-1 persistence             | save, find, update accounts                          | `AccountPersistenceAdapterTest` (5 tests), `AccountMapperTest`                                                                                                                                             |
+| FR-2 upgrade to VERIFIED     | admin only, audited                                  | `AccountApplicationServiceTest.administratorUpgradesACustomerToVerifiedAndItIsAudited`; `aCustomerCannotUpgradeVerification`                                                                               |
+| FR-3 balance and history     | available and held from the ledger                   | `WalletApplicationServiceTest.balancesAreReadFromTheLedgerNotFromTheWallet`; `historyReturnsTheLedgerEntriesOfTheWallet`; `balancesAndHistoryOfAnAccountWithoutAWalletFail`                                |
+| FR-4 top-up                  | card and agent cash, validation                      | `WalletApplicationServiceTest.ownerTopUpByCard...`; `anAgentCanFundACustomerWalletWithCash`; `aCustomerCannotFundSomeoneElsesWalletOrUseAgentCash`; `invalidTopUpAmountsAreRejectedBeforeAnythingIsBooked` |
+| FR-5 ledger-derived balance  | hold, release, capture only append entries           | `AccountsWalletPortAdapterTest` (all), `WalletPortConcurrencyTest`                                                                                                                                         |
+| FR-12 hold and release       | hold before biller, release on failure               | `AccountsWalletPortAdapterTest.holdMovesMoney...`; `releasingAHoldReturnsTheMoneyToAvailableAndBooksNoFee`; `closingAHoldThatIsNotActiveDoesNothing`                                                       |
+| Hard case 4 (concurrency)    | two holds, balance covers one                        | `WalletPortConcurrencyTest.twoSimultaneousHoldsCannotSpendTheSameBalanceTwice`; `AccountsWalletPortAdapterTest.holdIsRefusedWhenTheAvailableBalanceIsTooLow`                                               |
+| FR-16 fees                   | fixed, percentage, tiered, promotion                 | `FeeStrategiesTest` (3), `FeeCalculationAdapterTest` (3), `FeePromotionIntegrationTest`                                                                                                                    |
+| FR-17 agent commission       | 40% of the fee once                                  | `AgentCommissionEventListenerTest.creditsFortyPercentOfTheFeeOnceAfterCompletion` (needs `payments.agent_account_id`, see note below)                                                                      |
+| FR-18 limits                 | single bounds and daily limit                        | `FraudRulesIntegrationTest.enforcesMinimumAndMaximumSinglePayment`; `appliesTheBasicDailyLimitToExistingSuccessfulPayments`                                                                                |
+| FR-19 velocity               | more than 5 in 60 s blocks 10 min                    | `FraudRulesIntegrationTest.blocksAfterMoreThanFivePaymentsWithinSixtySecondsForTenMinutes`                                                                                                                 |
+| Chain behaviour              | first refusal stops the chain                        | `FraudChainTest` (2)                                                                                                                                                                                       |
+| FR-21 block and unblock      | support or admin, reason required                    | `AccountApplicationServiceTest.supportBlocksAnAccountWithAReasonAndUnblocksItLater`; `blockingNeedsSupportOrAdminAndAReason`                                                                               |
+| FR-24 admin edits values     | values in DB, seeded                                 | `PersonOneSeedDataMigrationTest` (4); admin endpoints in `FeeConfigurationController`                                                                                                                      |
+| FR-25 audit log              | every ledger entry has an audit record               | `AccountsWalletPortAdapterTest.holdMovesMoney...`; `capturingAHoldDebitsTheHeldMoney...`; `WalletPortConcurrencyTest` (audit rows)                                                                         |
+| FR-27 refund (accounts side) | reversing entries, fee and commission reversed       | `RefundApplicationServiceIntegrationTest`                                                                                                                                                                  |
+
+## Known gaps (do not mark PASS)
+
+- **FR-17:** `PayCommand` has no agent field and `PaymentService` stores `agent_account_id = NULL`, so no commission is paid through the public API until Person 2 passes the agent. The listener itself is complete.
+- **Not tested yet:** controllers (`AccountsController`, `WalletController`, `RefundController`, `FeeConfigurationController`) and `FeeConfigurationService`.
+- **TDD evidence:** red-green-refactor history must be created in Git; see `PERSON1_GIT_PLAN.md`.

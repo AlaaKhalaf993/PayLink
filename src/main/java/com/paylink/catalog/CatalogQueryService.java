@@ -45,6 +45,10 @@ public class CatalogQueryService {
         BillerServiceEntity s = services.findById(serviceId)
                 .filter(BillerServiceEntity::isActive)
                 .orElseThrow(() -> new CatalogNotFoundException("Service not found: " + serviceId));
+        billers.findById(s.getBillerId())
+                .filter(BillerEntity::isActive)
+                .orElseThrow(() -> new CatalogNotFoundException(
+                        "Service not found: " + serviceId));
         return ServiceResponse.of(s, fields.findByBillerServiceIdOrderByFieldNameAsc(serviceId));
     }
 }

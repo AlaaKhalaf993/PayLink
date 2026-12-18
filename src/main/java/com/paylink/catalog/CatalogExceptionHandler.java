@@ -23,4 +23,9 @@ public class CatalogExceptionHandler {
     public ProblemDetail invalid(InvalidCatalogDataException ex) {
         return ProblemDetail.forStatusAndDetail(HttpStatus.UNPROCESSABLE_CONTENT, ex.getMessage());
     }
+
+    @ExceptionHandler(CatalogAuthorizationException.class)
+    public ProblemDetail forbidden(CatalogAuthorizationException ex) {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.FORBIDDEN, ex.getMessage());
+    }
 }

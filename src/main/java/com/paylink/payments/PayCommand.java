@@ -12,5 +12,11 @@ public record PayCommand(
     ServiceId serviceId,
     String billerAccountRef,
     Money amount,
-    String idempotencyKey) {
+    String idempotencyKey,
+    UUID agentAccountId) {
+
+  public PayCommand(UUID accountId, BillerId billerId, ServiceId serviceId,
+                    String billerAccountRef, Money amount, String idempotencyKey) {
+    this(accountId, billerId, serviceId, billerAccountRef, amount, idempotencyKey, null);
+  }
 }

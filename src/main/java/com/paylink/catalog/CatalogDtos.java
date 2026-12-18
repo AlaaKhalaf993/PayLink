@@ -6,6 +6,7 @@ import jakarta.validation.constraints.Digits;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import java.math.BigDecimal;
 import java.util.List;
@@ -19,6 +20,7 @@ public final class CatalogDtos {
 
     /** Create a biller. */
     public record BillerRequest(
+            @NotBlank @Pattern(regexp = "[A-Z0-9_]{2,30}") String code,
             @NotBlank @Size(max = 100) String name,
             @NotNull BillerCategory category,
             @NotBlank @Size(max = 50) String protocol,
@@ -35,6 +37,7 @@ public final class CatalogDtos {
 
     /** Create a service under a biller. */
     public record ServiceRequest(
+            @NotBlank @Pattern(regexp = "[A-Z0-9_]{2,30}") String code,
             @NotBlank @Size(max = 100) String name,
             @NotNull @DecimalMin("0.01") @Digits(integer = 17, fraction = 2) BigDecimal minAmount,
             @NotNull @DecimalMin("0.01") @Digits(integer = 17, fraction = 2) BigDecimal maxAmount,
@@ -69,10 +72,10 @@ public final class CatalogDtos {
     }
 
     /** A biller as returned by the API. */
-    public record BillerResponse(UUID id, String name, BillerCategory category,
+    public record BillerResponse(UUID id, String code, String name, BillerCategory category,
                                  String protocol, boolean active) {
         static BillerResponse of(BillerEntity b) {
-            return new BillerResponse(b.getId(), b.getName(), b.getCategory(),
+            return new BillerResponse(b.getId(), b.getCode(), b.getName(), b.getCategory(),
                     b.getProtocol(), b.isActive());
         }
     }
@@ -85,11 +88,11 @@ public final class CatalogDtos {
     }
 
     /** A service with its required fields as returned by the API. */
-    public record ServiceResponse(UUID id, UUID billerId, String name,
+    public record ServiceResponse(UUID id, UUID billerId, String code, String name,
                                   BigDecimal minAmount, BigDecimal maxAmount,
                                   boolean active, List<FieldResponse> requiredFields) {
         static ServiceResponse of(BillerServiceEntity s, List<BillerRequiredField> fields) {
-            return new ServiceResponse(s.getId(), s.getBillerId(), s.getName(),
+            return new ServiceResponse(s.getId(), s.getBillerId(), s.getCode(), s.getName(),
                     s.getMinAmount(), s.getMaxAmount(), s.isActive(),
                     fields.stream().map(FieldResponse::of).toList());
         }

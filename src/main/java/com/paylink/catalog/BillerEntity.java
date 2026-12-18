@@ -22,6 +22,9 @@ public class BillerEntity {
     @Column(nullable = false, length = 100)
     private String name;
 
+    @Column(nullable = false, unique = true, length = 30)
+    private String code;
+
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 20)
     private BillerCategory category;
@@ -36,7 +39,8 @@ public class BillerEntity {
     protected BillerEntity() {
     }
 
-    public BillerEntity(String name, BillerCategory category, String protocol) {
+    public BillerEntity(String code, String name, BillerCategory category, String protocol) {
+        this.code = code;
         this.name = name;
         this.category = category;
         this.protocol = protocol;
@@ -49,6 +53,10 @@ public class BillerEntity {
 
     public String getName() {
         return name;
+    }
+
+    public String getCode() {
+        return code;
     }
 
     public void setName(String name) {

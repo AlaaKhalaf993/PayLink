@@ -64,7 +64,7 @@ The 8-state machine has 9 allowed transitions. `COMPLETED`, `REJECTED`, and `REF
 
 The current Compose stack includes RabbitMQ 4 and sets `PAYLINK_BROKER_ENABLED=true`, while the default Spring configuration can remain in-process. The intended topology uses durable exchanges `paylink.payments` and `paylink.settlements`, separate consumer queues, dead-letter exchange `paylink.dlx`, publisher confirms and manual consumer acknowledgement. `PaymentEvent` uses `eventId` for dedupe and `SettlementFileReceived` uses `fileRef` for settlement-file identity.
 
-Actual implementation status should be verified against the running stack; RabbitMQ configuration and consumer classes are present, but at least one ADR explicitly records unresolved delivery and dedupe gaps. [TODO: attach a successful RabbitMQ smoke/e2e log or mark broker validation incomplete.]
+RabbitMQ configuration and consumer classes are present, but the inspected CI run #430 smoke log is not valid passing evidence: the request used `meter-1` while the ElectroCo mock only accepts `M-1`, so the payment returned `UNKNOWN`; additionally, Jackson serialized the derived `isFailure()` helper as an unexpected `failure` property, causing both payment-event consumers to reject the message, and the notifications table remained empty. The workflow still reported success because it did not assert the payment status or notification count. A corrective branch/PR (`fix/rabbitmq-payment-event-json`, PR #99) adds `@JsonIgnore`, a JSON round-trip regression test, the valid mock meter reference, and explicit smoke assertions. Broker end-to-end remains **unverified** until that PR's strengthened CI smoke test passes.
 
 ## 3. Design Patterns Catalogue
 
@@ -90,7 +90,7 @@ The README is now stale: it still describes roughly 65% coverage and a 0.60 gate
 | HC   | Case                               | How tested                                                                                                                                          | Status/result                                                                 |
 | ---- | ---------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
 | HC-1 | Duplicate payment request          | `PaymentServiceTest.sameRequestTwiceMakesOnePayment`                                                                                                | PASS                                                                          |
-| HC-2 | ElectroCo answers after 12 seconds | `PaymentServiceTest.timeoutLeavesTheMoneyHeld`; simulated timeout, not a real 12-second ElectroCo call                                              | PARTIAL — UNKNOWN and held money are verified; real-delay integration is TODO |
+| HC-2 | ElectroCo answers after 12 seconds | `PaymentUnknownWithRealDelayTest.aBillerAnsweringAfterTwelveSecondsLeavesTheMoneyHeld` — real `ElectroCoAdapter` call to a local HTTP server that responds after 12 seconds; production timeout is 10 seconds | PASS — payment becomes `UNKNOWN`; hold remains; neither release nor capture occurs |
 | HC-3 | AquaCo refuses                     | `AquaCoAdapterTest.errorCodeMeansRefused`                                                                                                           | PASS                                                                          |
 | HC-4 | Two simultaneous wallet payments   | `WalletPortConcurrencyTest.twoSimultaneousHoldsCannotSpendTheSameBalanceTwice`                                                                      | PASS                                                                          |
 | HC-5 | SMS provider unavailable           | `NotificationDispatcherTest.marksNotificationUndeliveredAfterThreeRetriesWhenProviderIsDown`                                                        | PASS                                                                          |
@@ -212,15 +212,15 @@ Lessons:
 
 ## Final submission checklist
 
-- [ ] [TODO: verify and replace the inconsistent official role matrix with one signed team table.]
+- [x] Official role matrix: names, student IDs and roles verified against the team's confirmed list (four members).
 - [x] Local `mvnw.cmd clean verify`: 325 tests, 0 failures/errors/skips; 77.87% line coverage; 70% gate passed (2026-12-18 16:26:45 +02:00).
 - [x] GitHub Actions `main` CI: 327 tests, 0 failures/errors/skips; JaCoCo gate passed; Checkstyle 0 violations; image build and smoke-test passed (run #424).
-- [ ] [TODO: run HC-2 against an actual 12-second ElectroCo delay and document the result.]
+- [x] HC-2 real-delay test: `PaymentUnknownWithRealDelayTest` passed in CI run #430; test duration 12.16 seconds; the 10-second biller timeout leaves payment `UNKNOWN` and preserves the wallet hold.
 - [x] Ran the on-demand 100/s load workflow for 60 seconds (run 50389731473); it failed NFR-02: 6,000 HTTP timeouts, 16.4 payments/s, p50 29,999 ms, p95/p99 30,000 ms. Artifact logs show HikariCP pool exhaustion (10/10 connections active, 199 waiting). [ ] Investigate and rerun after fixing the bottleneck.
 - [ ] [TODO: attach the final RabbitMQ broker smoke/e2e evidence.]
 - [ ] [TODO: paste the submitted branch/tag `git diff --stat <base>...<change>` output.]
 - [ ] [TODO: reconcile the prompt-log taxonomy for all dated entries.]
-- [x] CI evidence: [PayLink CI run #424](https://github.com/AlaaKhalaf993/PayLink/actions/runs/50402159193) — build/test, image build and smoke-test jobs passed; deploy job was skipped because deployment is conditional on repository configuration. The run uploaded test and coverage artifacts.
+- [x] CI evidence: [PayLink CI run #430](https://github.com/AlaaKhalaf993/PayLink/actions/runs/50409241270) on `fix/load-test-db-pool` commit `280cc2c` — 327 tests, 0 failures/errors/skips, Checkstyle 0 violations, JaCoCo gate passed, Docker image build and smoke job reported success; deployment was skipped. The smoke log was subsequently inspected and found to contain the RabbitMQ/notification defects documented above, so its green job result is not accepted as proof of broker delivery. Test and coverage artifacts were uploaded.
 - [ ] Screenshot: `/actuator/health`, Swagger UI or API payment response.
 - [ ] Screenshot: Docker Compose stack with PostgreSQL and RabbitMQ running.
 - [ ] Screenshot: JaCoCo summary and Maven verify success.

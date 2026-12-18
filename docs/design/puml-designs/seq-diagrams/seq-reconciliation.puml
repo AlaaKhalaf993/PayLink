@@ -13,7 +13,7 @@ skinparam sequenceGroupBorderThickness 1
 skinparam NoteBackgroundColor #FFF8DC
 skinparam NoteBorderColor #B8860B
 
-participant "Settlement parser\n(billers)\nNOT IN MAIN" as Billers #F8D7DA
+participant "Reconciliation\nController\nPOST /settlement-files" as Web
 participant "Spring event bus" as Bus
 box "reconciliation" #EDF7ED
 participant "Reconciliation\nService\nREQUIRES_NEW" as RS
@@ -21,18 +21,18 @@ participant "SettlementFile\nrepo" as SFR
 participant "SettlementRecord\nrepo" as SR
 participant "Report\nrepo" as RR
 participant "Difference\nrepo" as RD
-participant "PaymentsPort\n(StubPaymentsPort)" as PP
+participant "PaymentsPort\n(payments)" as PP
 end box
 
-Billers -> Bus : publishEvent(SettlementFileReceived)\nbillerId, fileDate, lines[]
+Web -> Bus : publishEvent(SettlementFileReceived)\nbillerId, fileDate, fileRef, lines[]
 note right of Bus
-  The event record exists in shared and reconciliation reads it,
-  but nothing in main publishes it and nothing listens for it:
-  reconcile() is reached only from tests today.
-  DifferenceKind now has four values: the three from the ER plus UNKNOWN_REFERENCE.
+  The intake endpoint stands in for the biller adapters, which will
+  publish the same event once settlement ingestion lands. The event is
+  published, not called directly, so the documented path runs.
+  DifferenceKind has four values: the three from the ER plus UNKNOWN_REFERENCE.
 end note
 Bus -> RS : reconcile(event)
-RS -> SFR : findByBillerIdAndFileDate(billerId, fileDate)
+RS -> SFR : findByBillerIdAndFileDateAndBillerFileRef\n(billerId, fileDate, fileRef)
 alt file already reconciled
   SFR --> RS : existing SettlementFile
   RS -> RR : findBySettlementFileId(file.id())
@@ -69,10 +69,12 @@ else new file
   RS -> RR : recordCounts(matched, mismatches), save
   RS --> Bus : ReconciliationReport
 end
+Bus --> Web : the listener runs on publish\n(AFTER_COMMIT, fallbackExecution = true)
+Web -> RR : findBySettlementFileId, then the differences
+Web --> Web : 200 with the report and its differences
 note over PP
   PaymentsPort is declared in reconciliation and implemented by payments
-  (the consumer owns the port). In main it is StubPaymentsPort:
-  findByReference returns empty, unknownPayments returns none,
-  resolveUnknown is a no-op.
+  (the consumer owns the port): ReconciliationPaymentsAdapter when
+  paylink.payments.enabled=true, StubPaymentsPort when it is off.
 end note
 @enduml

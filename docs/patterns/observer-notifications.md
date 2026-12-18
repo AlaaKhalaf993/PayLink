@@ -30,8 +30,39 @@ payment flow without a fake SMS provider.
 
 ## What was produced, and the critique
 
-The notifications module was written by Person 4 with AI assistance; the prompts are in
-`docs/prompt-log.md` (the Person 4 entries).
+The notifications module was written by Person 4 with AI assistance. The prompts and the
+answers are below, not only a reference to the log.
+
+### Prompt 1 - who listens to the payment event
+
+Asked on 2026-12-12, translated from Arabic: *"Next: who listens to the payment event?"*
+
+**Answer.** A `NotificationObserver` annotated
+`@TransactionalEventListener(phase = AFTER_COMMIT, fallbackExecution = true)` that keeps only
+`COMPLETED` or a failure, builds the message from `NotificationTemplates`, saves a `PENDING` row
+through `NotificationStore`, and hands it to `NotificationDispatcher`; one test per channel.
+The first version called the class `NotificationDispatcher`, which collided with the name already
+used in the pattern table, so the class was renamed `NotificationObserver` and the dispatcher kept
+the retry loop.
+
+### Prompt 2 - the extra class and the transaction boundary
+
+Asked on 2026-12-12, translated from Arabic: *"Explain the change you made and which one is
+better"* and *"I do not want to add many classes, will I have to defend all of them?"*
+
+**Answer.** The save has to run in its own transaction: `NotificationStore` exposes two
+`REQUIRES_NEW` methods, one for the `PENDING` row and one for the result. The payment transaction
+is already committed when the observer runs, so a plain save would join a transaction that no
+longer exists. One extra class is the price of a correct transaction boundary, not a design
+flourish, and it is the answer to give if the extra class is questioned.
+
+### Later correction
+
+The first version reached for the customer's contact details through `AccountContactPort` inside
+`notifications`, with a stub returning a fixed number. That would have needed notifications to
+import accounts, which the module rule forbids, so the port moved to `shared` as
+`AccountContacts` and `accounts` implements it (`AccountsContactAdapter`). The observer now asks
+`shared` and never sees accounts.
 
 The critique is about the transaction boundary, and it is the interesting part of this pattern
 here. The observer listens like this:

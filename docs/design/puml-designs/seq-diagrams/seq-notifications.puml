@@ -15,12 +15,13 @@ skinparam NoteBorderColor #B8860B
 
 box "payments" #EEF2F7
 participant "PaymentService\n(payments)" as Pay
+participant "PaymentEvent\nPublisher" as Pub
 end box
-participant "Spring event bus" as Bus
+participant "Spring event bus\nor RabbitMQ" as Bus
 box "notifications" #EDF7ED
 participant "NotificationObserver\nAFTER_COMMIT" as Obs
 participant "Notification\nTemplates" as Tpl
-participant "AccountContactPort\n(stub)" as Contacts
+participant "AccountContacts\n(accounts)" as Contacts
 participant "NotificationStore\nREQUIRES_NEW" as Store
 participant "NotificationSenders\n(factory)" as Senders
 participant "SmsSender\n(mock)" as Sms
@@ -28,21 +29,22 @@ participant "Notification\nDispatcher" as Disp
 end box
 
 Pay -> Pay : transaction: hold, call biller,\nmove status
-Pay -> Bus : publishEvent(PaymentEvent)
-note right of Bus
-  PaymentEvent (record in shared):
-  paymentId, accountId, reference, amount,
-  newStatus, failureReason, occurredAt.
-  Payments runs only with paylink.payments.enabled=true
-  (on in docker-compose and the e2e job, off by default).
+Pay -> Pub : publish(PaymentEvent)
+note right of Pub
+  PaymentEvent (record in shared): eventId, paymentId, accountId,
+  reference, amount, newStatus, failureReason, occurredAt.
+  Two implementations: in-process by default, RabbitMQ when
+  paylink.broker.enabled=true. Payments runs only with
+  paylink.payments.enabled=true (on in docker-compose and the e2e job).
 end note
-Bus -> Bus : commit, then deliver the event\n(AFTER_COMMIT, fallbackExecution = true)
+Pub -> Bus : publishEvent / convertAndSend
+Bus -> Bus : in-process: commit, then deliver\n(AFTER_COMMIT, fallbackExecution = true)\nbroker: the consumer reads the queue
 Bus -> Obs : onPaymentEvent(event)
-Obs -> Obs : keep only COMPLETED or isFailure()\n(FAILED, REJECTED)
+Obs -> Obs : keep only COMPLETED or isFailure()\n(FAILED, REJECTED)\nbroker: drop a redelivery by eventId
 Obs -> Tpl : messageFor(event)
 Tpl --> Obs : amount, reference, reason
 Obs -> Contacts : mobileNumber(accountId)
-Contacts --> Obs : "+20 ..." (stub: fixed number)
+Contacts --> Obs : the customer's mobile number
 Obs -> Store : savePending(notification)
 Store -> Store : INSERT notifications\nstatus = PENDING, retry_count = 0
 Obs -> Senders : forChannel(SMS)
@@ -72,7 +74,7 @@ note over Pay, Disp
   retries failing cannot fail or slow the payment (FR-22). The observer still runs on the request
   thread: there is no @Async or executor in main, so the send and its backoff pauses are on it.
   fees.AgentCommissionEventListener also handles PaymentEvent, with a plain @EventListener, so it
-  runs inside the payment transaction instead of after the commit.
+  runs inside the payment transaction; with the broker on, its own consumer queue calls it instead.
   Only SMS is selected today; PUSH and EMAIL senders exist in the factory, unused.
 end note
 @enduml

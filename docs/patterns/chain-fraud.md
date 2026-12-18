@@ -5,6 +5,8 @@
 **Payments boundary:** `com.paylink.payments.FraudPort`  
 **Pattern form:** ordered list of handlers; the handlers do not hold references to one another.
 
+**Owner:** Alaa (Person 1)  **Module:** `fraud`  **Folder:** `src/main/java/com/paylink/fraud/`
+
 ## 1. Problem
 
 Before a payment proceeds, PayLink needs to apply independent fraud and payment-limit checks. The first failing check returns a customer-facing rejection reason and stops further checks. Keeping these decisions in one growing method would couple database queries, policy rules, and messages, making individual rules harder to change and test.

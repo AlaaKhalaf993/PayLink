@@ -4,6 +4,8 @@
 **Package:** `com.paylink.fees`  
 **Payments boundary:** `com.paylink.payments.FeePort`
 
+**Owner:** Alaa (Person 1)  **Module:** `fees`  **Folder:** `src/main/java/com/paylink/fees/`
+
 ## 1. Problem
 
 PayLink charges different fees depending on the biller and service. The current defaults are:

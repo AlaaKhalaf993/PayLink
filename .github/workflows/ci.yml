@@ -92,13 +92,23 @@ jobs:
         run: |
           docker compose exec -T postgres psql -U paylink_user -d paylink -f /dev/stdin < scripts/demo-seed.sql
           echo "=== payment request ==="
-          curl -sS -X POST http://localhost:8081/api/payments \
+          response=$(curl -fsS -X POST http://localhost:8081/api/payments \
             -H 'Content-Type: application/json' \
             -H 'Idempotency-Key: ci-e2e-1' \
-            -d '{"accountId":"00000000-0000-0000-0000-0000000000d1","billerCode":"ELECTROCO","serviceCode":"ELECTRICITY","billerAccountRef":"meter-1","amount":180.50}'
-          echo
+            -d '{"accountId":"00000000-0000-0000-0000-0000000000d1","billerCode":"ELECTROCO","serviceCode":"ELECTRICITY","billerAccountRef":"M-1","amount":180.50}')
+          echo "$response"
+          echo "$response" | grep -q '"status":"COMPLETED"' || {
+            echo "Expected payment status COMPLETED; smoke test must not pass on UNKNOWN/FAILED."
+            exit 1
+          }
           sleep 5
           echo "=== notifications stored ==="
+          notification_count=$(docker compose exec -T postgres psql -U paylink_user -d paylink -tAc "SELECT COUNT(*) FROM notifications;")
+          echo "Notification rows: $notification_count"
+          test "$notification_count" -ge 1 || {
+            echo "Expected at least one notification row after the completed payment."
+            exit 1
+          }
           docker compose exec -T postgres psql -U paylink_user -d paylink -c "SELECT status, retry_count, created_at FROM notifications ORDER BY created_at DESC LIMIT 3;"
           echo "=== app log: events, fees, notifications ==="
           docker compose logs app | grep -Ei "PaymentEvent|notification|commission" | tail -40 || true

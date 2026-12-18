@@ -104,14 +104,18 @@ The README is now stale: it still describes roughly 65% coverage and a 0.60 gate
 
 | Metric            | Target           | Measured                                |
 | ----------------- | ---------------- | --------------------------------------- |
-| Payments sent     | 6,000            | [TODO: paste workflow/generator output] |
-| Reached COMPLETED | >= 5,700         | [TODO: paste workflow/generator output] |
-| Throughput        | >= 95 payments/s | [TODO: paste workflow/generator output] |
-| p50 latency       | Not specified    | [TODO: paste workflow/generator output] |
-| p95 latency       | Not specified    | [TODO: paste workflow/generator output] |
-| p99 latency       | Not specified    | [TODO: paste workflow/generator output] |
+| Payments attempted | 6,000 | 6,000 (all ended in HTTP timeout) |
+| Reached COMPLETED | >= 5,700 | 0 |
+| Throughput | >= 95 payments/s | 16.4 payments/s |
+| p50 latency | Not specified | 29,999 ms |
+| p95 latency | Not specified | 30,000 ms |
+| p99 latency | Not specified | 30,000 ms |
 
-The load test is on demand through `.github/workflows/load.yml`; it is not a pull-request gate.
+**Recorded run:** [NFR-02 GitHub Actions run 50389731473](https://github.com/AlaaKhalaf993/PayLink/actions/runs/50389731473), executed against `main` commit `1175a3a44d60687264527affc91d1dd0ce2c057b` on 2026-12-18. The job initialized PostgreSQL, started all three mock billers, built and health-checked the application, and seeded 200 accounts successfully. The load generator then reported `ERROR HttpTimeoutException 6000`, elapsed time 364.98 s, and failed NFR-02.
+
+**Observed bottleneck from the uploaded `load-test-logs` artifact:** application log entries show `CannotGetJdbcConnectionException` and HikariCP connection-pool exhaustion: `total=10, active=10, idle=0, waiting=199`; connection acquisition timed out after 30 seconds. This is direct evidence of database-connection pool saturation under this run. It does not by itself establish whether the underlying cause is pool sizing, long-running/blocked transactions, slow queries, or another connection-retention issue; those need profiling before tuning.
+
+**Conclusion:** NFR-02 is currently **not met**. Do not report the performance requirement as passed. Investigate transaction/connection hold times, SQL query and lock behavior, and HikariCP sizing against PostgreSQL capacity; then rerun the same 100/s, 60-second scenario and record the new result. The load test is on demand through `.github/workflows/load.yml`; it is not a pull-request gate.
 
 ## 5. Change Request — ElectroCo v2
 
@@ -212,7 +216,7 @@ Lessons:
 - [x] Local `mvnw.cmd clean verify`: 325 tests, 0 failures/errors/skips; 77.87% line coverage; 70% gate passed (2026-12-18 16:26:45 +02:00).
 - [x] GitHub Actions `main` CI: 327 tests, 0 failures/errors/skips; JaCoCo gate passed; Checkstyle 0 violations; image build and smoke-test passed (run #424).
 - [ ] [TODO: run HC-2 against an actual 12-second ElectroCo delay and document the result.]
-- [ ] [TODO: run the on-demand 100/s load workflow for 60 seconds and paste all metrics.]
+- [x] Ran the on-demand 100/s load workflow for 60 seconds (run 50389731473); it failed NFR-02: 6,000 HTTP timeouts, 16.4 payments/s, p50 29,999 ms, p95/p99 30,000 ms. Artifact logs show HikariCP pool exhaustion (10/10 connections active, 199 waiting). [ ] Investigate and rerun after fixing the bottleneck.
 - [ ] [TODO: attach the final RabbitMQ broker smoke/e2e evidence.]
 - [ ] [TODO: paste the submitted branch/tag `git diff --stat <base>...<change>` output.]
 - [ ] [TODO: reconcile the prompt-log taxonomy for all dated entries.]

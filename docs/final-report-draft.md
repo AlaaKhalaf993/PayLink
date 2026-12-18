@@ -28,7 +28,7 @@ The team confirmed the following official name, student-ID and role mapping for 
 | Shaza Mosad Abdelrahman — Billers & Infra Lead | Biller adapters and mock services for ElectroCo, AquaCo and TopUpNet; failure simulation, callbacks, timeouts, settlement parsing and biller integration tests; Dockerfiles/Compose and infrastructure support; ElectroCo v2 change request and deployment comparison. Related pattern notes: Adapter and Factory. |
 | Mariam Mohamed Ali — Architecture & Events Lead | Architecture and module-boundary documentation; notifications (SMS, email and push), retry templates, RabbitMQ/event-driven integration, settlement reconciliation and comparison reports; ADRs, module diagrams, data ownership and quality-attribute analysis. Related pattern note: Observer. |
 
-The team also coordinated shared delivery activities, including final-report assembly, demo scenario preparation and recording, documenting who led each workstream, and tracking open architecture decisions (ADR-09 through ADR-18) before implementation. These shared activities do not replace the individual ownership areas above.
+The team also coordinated shared delivery activities, including final-report assembly, demo scenario preparation and recording, documenting who led each workstream, and tracking open decisions (09-D through 18-D) before implementation. These shared activities do not replace the individual ownership areas above.
 
 
 ## 2. Architecture and ADRs

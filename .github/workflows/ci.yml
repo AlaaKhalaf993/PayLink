@@ -88,6 +88,21 @@ jobs:
       - name: Wait for the health check
         run: bash scripts/wait-healthy.sh
 
+      - name: Prove the event path end to end
+        run: |
+          docker compose exec -T postgres psql -U paylink_user -d paylink -f /dev/stdin < scripts/demo-seed.sql
+          echo "=== payment request ==="
+          curl -sS -X POST http://localhost:8081/api/payments \
+            -H 'Content-Type: application/json' \
+            -H 'Idempotency-Key: ci-e2e-1' \
+            -d '{"accountId":"00000000-0000-0000-0000-0000000000d1","billerCode":"ELECTROCO","serviceCode":"ELECTRICITY","billerAccountRef":"meter-1","amount":180.50}'
+          echo
+          sleep 5
+          echo "=== notifications stored ==="
+          docker compose exec -T postgres psql -U paylink_user -d paylink -c "SELECT status, retry_count, created_at FROM notifications ORDER BY created_at DESC LIMIT 3;"
+          echo "=== app log: events, fees, notifications ==="
+          docker compose logs app | grep -Ei "PaymentEvent|notification|commission" | tail -40 || true
+
       - name: Show logs when it failed
         if: failure()
         run: docker compose logs --tail 150

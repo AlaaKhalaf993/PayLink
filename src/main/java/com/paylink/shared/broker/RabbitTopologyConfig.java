@@ -26,6 +26,7 @@ public class RabbitTopologyConfig {
     public static final String PAYMENTS_EXCHANGE = "paylink.payments";
     public static final String PAYMENTS_ROUTING_KEY = "payment.status.changed";
     public static final String NOTIFICATIONS_QUEUE = "paylink.notifications.payment-events";
+    public static final String FEES_QUEUE = "paylink.fees.payment-events";
 
     public static final String SETTLEMENTS_EXCHANGE = "paylink.settlements";
     public static final String SETTLEMENTS_ROUTING_KEY = "settlement.file.received";
@@ -33,6 +34,7 @@ public class RabbitTopologyConfig {
 
     public static final String DEAD_LETTER_EXCHANGE = "paylink.dlx";
     public static final String NOTIFICATIONS_DLQ = NOTIFICATIONS_QUEUE + ".dlq";
+    public static final String FEES_DLQ = FEES_QUEUE + ".dlq";
     public static final String RECONCILIATION_DLQ = RECONCILIATION_QUEUE + ".dlq";
 
     @Bean
@@ -59,6 +61,14 @@ public class RabbitTopologyConfig {
     }
 
     @Bean
+    Queue feesQueue() {
+        return QueueBuilder.durable(FEES_QUEUE)
+                .deadLetterExchange(DEAD_LETTER_EXCHANGE)
+                .deadLetterRoutingKey(FEES_DLQ)
+                .build();
+    }
+
+    @Bean
     Queue reconciliationQueue() {
         return QueueBuilder.durable(RECONCILIATION_QUEUE)
                 .deadLetterExchange(DEAD_LETTER_EXCHANGE)
@@ -72,6 +82,11 @@ public class RabbitTopologyConfig {
     }
 
     @Bean
+    Queue feesDeadLetterQueue() {
+        return QueueBuilder.durable(FEES_DLQ).build();
+    }
+
+    @Bean
     Queue reconciliationDeadLetterQueue() {
         return QueueBuilder.durable(RECONCILIATION_DLQ).build();
     }
@@ -79,6 +94,13 @@ public class RabbitTopologyConfig {
     @Bean
     Binding notificationsBinding(Queue notificationsQueue, TopicExchange paymentsExchange) {
         return BindingBuilder.bind(notificationsQueue)
+                .to(paymentsExchange)
+                .with(PAYMENTS_ROUTING_KEY);
+    }
+
+    @Bean
+    Binding feesBinding(Queue feesQueue, TopicExchange paymentsExchange) {
+        return BindingBuilder.bind(feesQueue)
                 .to(paymentsExchange)
                 .with(PAYMENTS_ROUTING_KEY);
     }
@@ -96,6 +118,13 @@ public class RabbitTopologyConfig {
         return BindingBuilder.bind(notificationsDeadLetterQueue)
                 .to(deadLetterExchange)
                 .with(NOTIFICATIONS_DLQ);
+    }
+
+    @Bean
+    Binding feesDeadLetterBinding(Queue feesDeadLetterQueue, TopicExchange deadLetterExchange) {
+        return BindingBuilder.bind(feesDeadLetterQueue)
+                .to(deadLetterExchange)
+                .with(FEES_DLQ);
     }
 
     @Bean

@@ -76,12 +76,16 @@ the first answer and the final code:
 
     ./mvnw verify
 
-Runs the unit and integration tests, the Checkstyle pass and the JaCoCo coverage gate. The gate is
-`jacoco.minimum` in `pom.xml` (0.60); the build currently reports about 65% line coverage, and the
-remaining gap sits in the catalog and fees modules.
+Runs the unit and integration tests, Checkstyle and the JaCoCo coverage check. The configured
+JaCoCo minimum is **70% line coverage** (`jacoco.minimum=0.70` in `pom.xml`). A local
+verification recorded in the Phase 2 evidence on 2026-12-18 reported 77.87% line coverage
+(1,974 covered / 2,535 total lines) and 325 tests across 67 suites, with no failures, errors or
+skips. Treat that percentage and test count as the dated local measurement, not a guarantee for
+every later commit; use the current CI artifact and summary for the exact revision being assessed.
 
-The test suite shares one database, so a test that counts rows must scope the query to data it
-created. Two tests were failing for exactly that reason before they were scoped.
+The CI workflow runs `./mvnw -B clean verify` and uploads Surefire and JaCoCo reports. Checkstyle
+completed successfully in the recorded verification, although the Maven log contained style
+warnings; a passing build should not be described as warning-free.
 
 ## Pipeline
 
@@ -100,12 +104,17 @@ Every deploy saves the running image as `paylink-app:previous`. To go back:
 
 ## Known gaps
 
-- No authentication. The `X-Actor` header is trusted, and the catalog admin endpoints do not even
-  check that the account has the ADMIN role. The daily totals endpoint does.
-- Checkstyle is bound to `verify` with `failsOnError`, which fails on a file it cannot parse, not
-  on a style violation. Style problems are printed and the build continues.
-- Coverage is below the 70% the plan asks for, and the gate is set to 0.60.
-- The payments endpoints are not under `/api/v1` like the rest.
+- No authentication yet. The `X-Actor` header is trusted, and catalog admin endpoints do not
+  consistently enforce the ADMIN role. This is the largest security gap and the system is not
+  suitable for real-money production.
+- The payments endpoints are not under `/api/v1` like the rest of the API.
+- The modular boundaries have documented read-only SQL exceptions and remaining violations;
+  see `docs/design/architecture/architecture.md` section 4.4.
+- RabbitMQ topology and consumers are part of the Phase 2 stack. Verify event publication and
+  consumer handling with the dedicated end-to-end evidence; queue existence alone is not proof
+  of successful event processing.
+- The deployment job is conditional on `vars.DEPLOY_ENABLED == 'true'` and a working self-hosted
+  runner. A skipped deployment job is not evidence of a successful deployment or rollback.
 
 ## Documentation
 

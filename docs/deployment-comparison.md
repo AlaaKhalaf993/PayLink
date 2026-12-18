@@ -2,8 +2,8 @@
 
 PayLink today runs locally with docker compose: the app, PostgreSQL and the
 three biller mocks. This page compares it with two cloud options. Costs are
-described in relative terms only; check the providers' price pages before a
-real decision.
+described in relative terms in the table below and in numbers in the AWS estimate
+at the end of the page.
 
 | | Local (docker compose) | Cloud VM | Managed container service |
 |---|---|---|---|
@@ -30,3 +30,40 @@ first real deployment, use a managed container service with a managed
 database, because backups, rollback and a public address matter more for a
 payment system than saving a small monthly cost. A VM is a reasonable cheaper
 step if the team can maintain the server.
+
+## Cost estimate (AWS, us-east-1)
+
+Provider: AWS, because its prices are published and can be compared. Prices were read on
+2026-12-18, Linux, 730 hours a month, on-demand, USD. Check the AWS Pricing Calculator before
+a real decision.
+
+Sizing assumption: 100,000 payments a month is about 3,300 a day and about 2.3 a minute. This is
+a monthly average. NFR-02 (100 payments a second for one minute) is a peak, and this estimate
+does not claim that either configuration meets it; that is measured by the load test in
+`docs/performance.md`.
+
+| Item | VM (EC2) | Managed containers |
+|---|---|---|
+| Compute | t3.small, 2 vCPU, 2 GB: $15.18 | Fargate, 2 tasks of 0.5 vCPU and 1 GB: $36.04 |
+| Storage | EBS 20 GB gp3: $1.60 | RDS PostgreSQL db.t4g.micro $11.68 + 20 GB gp3 $2.30 |
+| Load balancer | none | ALB $16.43 + about 1 LCU $5.84 |
+| Public IPv4 ($0.005/h each) | 1 address: $3.65 | ALB in 2 zones: $7.30; NAT gateway: $3.65 |
+| NAT gateway | none | $32.85 + about 10 GB processed $0.45 |
+| **Total per month** | **about $20** | **about $117** |
+
+Prices used: t3.small $0.0208/h; Fargate $0.04048 per vCPU-hour and $0.004445 per GB-hour;
+ALB $0.0225/h plus $0.008 per LCU-hour; NAT gateway $0.045/h plus $0.045/GB; public IPv4
+$0.005/h; RDS db.t4g.micro $0.016/h; RDS gp3 $0.115/GB-month; EBS gp3 $0.08/GB-month.
+Sources: aws.amazon.com pricing pages for VPC (NAT gateway, public IPv4), Elastic Load
+Balancing and Fargate. The t3.small, RDS and EBS prices come from secondary sources or from
+memory and should be confirmed in the calculator.
+
+What the numbers show:
+
+- The NAT gateway is about a third of the managed cost, and it is billed every hour even with no
+  traffic. Putting the tasks in public subnets removes it (about $36.5) but gives each task a
+  public address (about $3.65 each) and a weaker network boundary.
+- Not included: internet data transfer, CloudWatch Logs, RDS Multi-AZ (roughly doubles the
+  database cost), backups beyond the free allowance, and taxes.
+- The managed option costs about six times the VM for a small steady load. What that money
+  buys is the load balancer, a managed database with backups, and rollback by revision.

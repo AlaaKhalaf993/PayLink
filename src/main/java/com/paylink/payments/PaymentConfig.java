@@ -9,12 +9,14 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Primary;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.scheduling.annotation.EnableScheduling;
 
 /**
  * Wires payments. Off until paylink.payments.enabled=true, because the wallet, fee,
  * fraud and service-rules ports need implementations first.
  */
 @Configuration
+@EnableScheduling
 @ConditionalOnProperty(name = "paylink.payments.enabled", havingValue = "true")
 public class PaymentConfig {
 
@@ -31,9 +33,9 @@ public class PaymentConfig {
   @Bean
   @Primary
   public PaymentService paymentService(IdempotencyService idempotency,
-      JdbcPaymentRepository repository, ServiceRulesPort rules, FeePort fees, FraudPort fraud,
-      WalletPort wallet, BillerAdapters billers, ApplicationEventPublisher events, Clock clock) {
+                                       JdbcPaymentRepository repository, ServiceRulesPort rules, FeePort fees, FraudPort fraud,
+                                       WalletPort wallet, BillerAdapters billers, ApplicationEventPublisher events, Clock clock) {
     return new PaymentService(idempotency, repository, rules, fees, fraud, wallet, billers,
-        events::publishEvent, clock);
+            events::publishEvent, clock);
   }
 }

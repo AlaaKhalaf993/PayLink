@@ -1,4 +1,6 @@
 package com.paylink.shared;
+
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import java.time.Instant;
 import java.util.UUID;
 
@@ -49,6 +51,7 @@ public record PaymentEvent(
     }
 
     /** True when the customer must be told why (FR-22, glossary failureReason). */
+    @JsonIgnore
     public boolean isFailure() {
         return "FAILED".equals(newStatus) || "REJECTED".equals(newStatus);
     }

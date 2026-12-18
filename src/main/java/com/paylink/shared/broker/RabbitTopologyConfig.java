@@ -10,6 +10,7 @@ import org.springframework.amqp.support.converter.MessageConverter;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import com.fasterxml.jackson.databind.ObjectMapper;
 
 /**
  * Declares the broker topology from architecture.md section 8.1: two durable topic exchanges, one
@@ -135,8 +136,8 @@ public class RabbitTopologyConfig {
                 .with(RECONCILIATION_DLQ);
     }
 
-    @Bean
-    MessageConverter jsonMessageConverter() {
-        return new Jackson2JsonMessageConverter();
+        @Bean
+    MessageConverter jsonMessageConverter(ObjectMapper objectMapper) {
+    return new Jackson2JsonMessageConverter(objectMapper);
     }
 }

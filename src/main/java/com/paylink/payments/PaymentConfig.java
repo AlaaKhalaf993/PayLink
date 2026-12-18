@@ -4,7 +4,6 @@ import com.paylink.billers.BillerAdapters;
 import java.time.Clock;
 import java.time.Duration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
-import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Primary;
@@ -33,9 +32,11 @@ public class PaymentConfig {
   @Bean
   @Primary
   public PaymentService paymentService(IdempotencyService idempotency,
-                                       JdbcPaymentRepository repository, ServiceRulesPort rules, FeePort fees, FraudPort fraud,
-                                       WalletPort wallet, BillerAdapters billers, ApplicationEventPublisher events, Clock clock) {
+                                       JdbcPaymentRepository repository, ServiceRulesPort rules,
+                                       FeePort fees, FraudPort fraud, WalletPort wallet,
+                                       BillerAdapters billers, PaymentEventPublisher events,
+                                       Clock clock) {
     return new PaymentService(idempotency, repository, rules, fees, fraud, wallet, billers,
-            events::publishEvent, clock);
+            events, clock);
   }
 }

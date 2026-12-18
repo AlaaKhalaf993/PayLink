@@ -1,6 +1,6 @@
 # ADR-02: Module communication and the event transport
 
-- Status: Accepted
+- Status: Accepted. Implemented both ways as of 18 Dec 2026: in-process by default, RabbitMQ when `paylink.broker.enabled=true`. The contract did not change.
 - Source: `docs/design/architecture.md` §8, `docs/design/stack-decision.md`
 - Modules affected: `notifications`, `reconciliation` (consumers), `payments` (publisher)
 

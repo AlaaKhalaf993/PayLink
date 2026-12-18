@@ -8,19 +8,28 @@ PayLink is a Java 21 and Spring Boot 4.2 digital-wallet and bill-payment backend
 
 Core modules: `accounts`, `catalog`, `billers`, `fees`, `fraud`, `payments`, `notifications`, `reconciliation`, and shared `shared`/cross-cutting audit code.
 
-### Ownership and role record
+### Official team roles and contributions
 
-The repository has inconsistent role tables and person numbers. The following table separates the strongest documented records rather than silently combining them.
+The team confirmed the following official name, student-ID and role mapping for the final report. This table is the single source of truth for the team contribution section.
 
-| Documented role               | Phase 1 evidence                                                                                                                                                                                            | Phase 2 evidence                                                                                                                                                              | Name/owner                                                                                       |
-| ----------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
-| Requirements / Product Lead   | README: requirements and fees/fraud ownership; [tagged assignment](c:/Users/G15/Documents/Codex/2026-12-18/new-chat/outputs/paylink-task-assignments.md): Person 1 owns wallet/product scope                | [tagged assignment](c:/Users/G15/Documents/Codex/2026-12-18/new-chat/outputs/paylink-task-assignments.md): final-report assembly and demo scenarios                           | Alaa (README/`docs/design/ownership.md`)                                                         |
-| Quality / DevOps Lead         | README: repository, Docker, CI and billers described for Person 3; [tagged assignment](c:/Users/G15/Documents/Codex/2026-12-18/new-chat/outputs/paylink-task-assignments.md): Person 2 for payments/quality | [tagged assignment](c:/Users/G15/Documents/Codex/2026-12-18/new-chat/outputs/paylink-task-assignments.md): GitHub Actions, JaCoCo gate, deployment, rollback and load test    | Abdelrahman Ahmed Ashry / Abdelrahman (payments); Shaza (billers/quality)                        |
-| Architecture Lead             | `docs/design/README.md`: Abdelrahman Ahmed Ashry owns architecture, glossary and diagrams                                                                                                                   | [tagged assignment](c:/Users/G15/Documents/Codex/2026-12-18/new-chat/outputs/paylink-task-assignments.md): architecture/events lead is Person 4                               | Abdelrahman Ahmed Ashry / Abdelrahman; Mariam Mohamed Ali owns Phase 2 events and reconciliation |
-| Data / Integration Lead       | README: catalog, notifications, ER and reconciliation                                                                                                                                                       | [tagged assignment](c:/Users/G15/Documents/Codex/2026-12-18/new-chat/outputs/paylink-task-assignments.md): Person 4 owns notifications, reconciliation and RabbitMQ consumers | Mariam Mohamed Ali                                                                               |
-| Billers / Infrastructure Lead | [tagged assignment](c:/Users/G15/Documents/Codex/2026-12-18/new-chat/outputs/paylink-task-assignments.md): Person 3 owns billers and infrastructure                                                         | Phase 2: Docker/Compose, ElectroCo v2 and local/cloud deployment comparison                                                                                                   | Shaza                                                                                            |
+| Person | Student ID | Official name | Official role |
+| --- | --- | --- | --- |
+| 1 | 20242049 | Alaa Khalaf AbdElmotamed | Wallet & Product Lead |
+| 2 | 20240290 | Abdelrahman Ahmed Ashry | Payments & Quality / DevOps Lead |
+| 3 | 20240274 | Shaza Mosad Abdelrahman | Billers & Infra Lead |
+| 4 | 20240581 | Mariam Mohamed Ali | Architecture & Events Lead |
 
-The repository does not contain one authoritative, name-based Phase 1/Phase 2 role matrix. [TODO: verify the submitted team list and replace the split roles above with the signed, official team sheet.]
+#### Contribution summary
+
+| Team member | Main implementation and ownership areas |
+| --- | --- |
+| Alaa Khalaf AbdElmotamed — Wallet & Product Lead | Wallet and account functionality; ledger, holds and top-ups; fee calculation (fixed, percentage and tiered), promotions and commission; fraud rules; catalog and audit-log requirements; product requirements and hard-case coverage including concurrent wallet operations. Related pattern notes: Strategy and Chain of Responsibility. |
+| Abdelrahman Ahmed Ashry — Payments & Quality / DevOps Lead | Payment orchestration and state transitions; idempotency, UNKNOWN handling, retries and refund requests; payment hard cases; GitHub Actions build/lint/test pipeline, JaCoCo coverage gate, Docker image build, deployment health checks and rollback; performance-test coordination and PR/README/API documentation. Related pattern note: Command and payment State Machine. |
+| Shaza Mosad Abdelrahman — Billers & Infra Lead | Biller adapters and mock services for ElectroCo, AquaCo and TopUpNet; failure simulation, callbacks, timeouts, settlement parsing and biller integration tests; Dockerfiles/Compose and infrastructure support; ElectroCo v2 change request and deployment comparison. Related pattern notes: Adapter and Factory. |
+| Mariam Mohamed Ali — Architecture & Events Lead | Architecture and module-boundary documentation; notifications (SMS, email and push), retry templates, RabbitMQ/event-driven integration, settlement reconciliation and comparison reports; ADRs, module diagrams, data ownership and quality-attribute analysis. Related pattern note: Observer. |
+
+The team also coordinated shared delivery activities, including final-report assembly, demo scenario preparation and recording, documenting who led each workstream, and tracking open architecture decisions (ADR-09 through ADR-18) before implementation. These shared activities do not replace the individual ownership areas above.
+
 
 ## 2. Architecture and ADRs
 

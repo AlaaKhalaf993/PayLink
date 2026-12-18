@@ -81,7 +81,7 @@ Actual implementation status should be verified against the running stack; Rabbi
 
 ### Existing generated evidence
 
-A fresh local `mvnw.cmd clean verify` completed successfully on 2026-12-18 at 16:26:45 (+02:00). The resulting Surefire reports contain 325 tests across 67 suites, with 0 failures, 0 errors and 0 skipped tests. JaCoCo CSV totals are 1,974 covered lines and 561 missed lines, for **77.87% line coverage** (`1974 / (1974 + 561)`). The Maven gate is configured at 70% (`jacoco.minimum` in `pom.xml`), and the build log ends with `All coverage checks have been met` and `BUILD SUCCESS`. Checkstyle reports 0 violations, but the same log contains numerous `[WARN]` messages about indentation and missing Javadoc; describe this as a passing build with warnings, not a warning-free build. Keep the full log or the matching CI artifact with the submission evidence.
+A local `mvnw.cmd clean verify` completed successfully on 2026-12-18 at 16:26:45 (+02:00); its Surefire reports contain 325 tests across 67 suites, with 0 failures, 0 errors and 0 skipped tests. That local run's JaCoCo CSV totals are 1,974 covered lines and 561 missed lines, for **77.87% line coverage** (`1974 / (1974 + 561)`). Separately, GitHub Actions run [PayLink CI #424](https://github.com/AlaaKhalaf993/PayLink/actions/runs/50402159193), on `main` commit `510ba0e50b069542c885eb79cd463d57a2651690` (2026-12-18), independently confirms **327 tests, 0 failures, 0 errors and 0 skipped**, `BUILD SUCCESS`, 0 Checkstyle violations, and that all JaCoCo coverage checks were met. The CI log does not expose the exact percentage in its plain-text output; use the attached `coverage-report` artifact for the precise CI percentage rather than assuming it is identical to the local 77.87%. The Maven gate is configured at 70% (`jacoco.minimum` in `pom.xml`). Checkstyle reports 0 violations, but the log contains warnings about missing Javadoc; describe this as a passing build with warnings, not a warning-free build. The CI run also uploaded `test-reports` and `coverage-report` artifacts.
 
 The README is now stale: it still describes roughly 65% coverage and a 0.60 gate, while this run reports 77.87% and `pom.xml` sets 0.70. Update the README to the measured result so the repository has one consistent figure. The earlier Maven-cache lock issue is resolved for this successful run.
 
@@ -209,13 +209,14 @@ Lessons:
 ## Final submission checklist
 
 - [ ] [TODO: verify and replace the inconsistent official role matrix with one signed team table.]
-- [x] Reran `mvnw.cmd clean verify`: 325 tests, 0 failures/errors/skips; 77.87% line coverage; 70% gate passed (2026-12-18 16:26:45 +02:00).
+- [x] Local `mvnw.cmd clean verify`: 325 tests, 0 failures/errors/skips; 77.87% line coverage; 70% gate passed (2026-12-18 16:26:45 +02:00).
+- [x] GitHub Actions `main` CI: 327 tests, 0 failures/errors/skips; JaCoCo gate passed; Checkstyle 0 violations; image build and smoke-test passed (run #424).
 - [ ] [TODO: run HC-2 against an actual 12-second ElectroCo delay and document the result.]
 - [ ] [TODO: run the on-demand 100/s load workflow for 60 seconds and paste all metrics.]
 - [ ] [TODO: attach the final RabbitMQ broker smoke/e2e evidence.]
 - [ ] [TODO: paste the submitted branch/tag `git diff --stat <base>...<change>` output.]
 - [ ] [TODO: reconcile the prompt-log taxonomy for all dated entries.]
-- [ ] Screenshot: successful CI `main` deployment or self-hosted runner result.
+- [x] CI evidence: [PayLink CI run #424](https://github.com/AlaaKhalaf993/PayLink/actions/runs/50402159193) — build/test, image build and smoke-test jobs passed; deploy job was skipped because deployment is conditional on repository configuration. The run uploaded test and coverage artifacts.
 - [ ] Screenshot: `/actuator/health`, Swagger UI or API payment response.
 - [ ] Screenshot: Docker Compose stack with PostgreSQL and RabbitMQ running.
 - [ ] Screenshot: JaCoCo summary and Maven verify success.

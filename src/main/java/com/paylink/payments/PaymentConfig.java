@@ -33,9 +33,16 @@ public class PaymentConfig {
   @Bean
   @Primary
   public PaymentService paymentService(IdempotencyService idempotency,
-                                       JdbcPaymentRepository repository, ServiceRulesPort rules, FeePort fees, FraudPort fraud,
-                                       WalletPort wallet, BillerAdapters billers, ApplicationEventPublisher events, Clock clock) {
-    return new PaymentService(idempotency, repository, rules, fees, fraud, wallet, billers,
+                                       JdbcPaymentRepository repository,
+                                       ServiceRulesPort rules,
+                                       FeePort fees,
+                                       FraudPort fraud,
+                                       AgentValidationPort agents,
+                                       WalletPort wallet,
+                                       BillerAdapters billers,
+                                       ApplicationEventPublisher events,
+                                       Clock clock) {
+    return new PaymentService(idempotency, repository, rules, fees, fraud, agents, wallet, billers,
             events::publishEvent, clock);
   }
 }

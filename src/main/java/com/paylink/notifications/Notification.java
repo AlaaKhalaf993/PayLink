@@ -24,6 +24,10 @@ public class Notification {
     @Column(name = "payment_id")
     private UUID paymentId;
 
+    /** The PaymentEvent that produced this row, so a redelivery from the broker is dropped. */
+    @Column(name = "event_id")
+    private UUID eventId;
+
     @Enumerated(EnumType.STRING)
     @Column(name = "channel", nullable = false, length = 10)
     private NotificationChannel channel;
@@ -60,14 +64,15 @@ public class Notification {
     }
 
     public Notification(NotificationChannel channel, String recipient, String message) {
-        this(UUID.randomUUID(), null, null, channel, recipient, message);
+        this(UUID.randomUUID(), null, null, null, channel, recipient, message);
     }
 
-    private Notification(UUID id, UUID accountId, UUID paymentId, NotificationChannel channel,
-                         String recipient, String message) {
+    private Notification(UUID id, UUID accountId, UUID paymentId, UUID eventId,
+                         NotificationChannel channel, String recipient, String message) {
         this.id = id;
         this.accountId = accountId;
         this.paymentId = paymentId;
+        this.eventId = eventId;
         this.channel = channel;
         this.recipient = recipient;
         this.message = message;
@@ -76,7 +81,7 @@ public class Notification {
     public static Notification forPayment(PaymentEvent event, NotificationChannel channel,
                                           String recipient, String message) {
         return new Notification(UUID.randomUUID(), event.accountId(), event.paymentId(),
-                channel, recipient, message);
+                event.eventId(), channel, recipient, message);
     }
 
     public UUID id() {
@@ -89,6 +94,10 @@ public class Notification {
 
     public UUID paymentId() {
         return paymentId;
+    }
+
+    public UUID eventId() {
+        return eventId;
     }
 
     public NotificationChannel channel() {

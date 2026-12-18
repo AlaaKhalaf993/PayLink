@@ -36,7 +36,11 @@ public class PaymentController {
 
   /** Body of a payment request. */
   public record PayRequest(UUID accountId, String billerCode, String serviceCode,
-                           String billerAccountRef, BigDecimal amount) {
+                           String billerAccountRef, BigDecimal amount, UUID agentAccountId) {
+    public PayRequest(UUID accountId, String billerCode, String serviceCode,
+                      String billerAccountRef, BigDecimal amount) {
+      this(accountId, billerCode, serviceCode, billerAccountRef, amount, null);
+    }
   }
 
   /** What the API shows about a payment. */
@@ -77,7 +81,8 @@ public class PaymentController {
     }
     return PaymentView.of(service.pay(new PayCommand(body.accountId(),
             new BillerId(body.billerCode()), new ServiceId(body.serviceCode()),
-            body.billerAccountRef(), new Money(body.amount().setScale(2)), key)));
+            body.billerAccountRef(), new Money(body.amount().setScale(2)), key,
+            body.agentAccountId())));
   }
 
   /** Looks up the bill at the biller and adds the fee and the total (US-08). */

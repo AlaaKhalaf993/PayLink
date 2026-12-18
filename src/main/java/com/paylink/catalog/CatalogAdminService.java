@@ -8,6 +8,7 @@ import com.paylink.catalog.CatalogDtos.ServiceRequest;
 import com.paylink.catalog.CatalogDtos.ServiceResponse;
 import com.paylink.catalog.CatalogDtos.ServiceUpdateRequest;
 import com.paylink.shared.AuditLogService;
+import com.paylink.shared.AdminActorAuthorizationPort;
 import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
@@ -27,29 +28,41 @@ public class CatalogAdminService {
     private final BillerServiceRepository services;
     private final BillerRequiredFieldRepository fields;
     private final AuditLogService audit;
+    private final AdminActorAuthorizationPort authorization;
 
     /** Creates the service. */
     public CatalogAdminService(BillerRepository billers, BillerServiceRepository services,
-                               BillerRequiredFieldRepository fields, AuditLogService audit) {
+                               BillerRequiredFieldRepository fields, AuditLogService audit,
+                               AdminActorAuthorizationPort authorization) {
         this.billers = billers;
         this.services = services;
         this.fields = fields;
         this.audit = audit;
+        this.authorization = authorization;
     }
 
     /** Adds a new biller. */
     public BillerResponse addBiller(BillerRequest req, UUID actor) {
+        requireAdmin(actor);
+        if (req.code() == null || !req.code().matches("[A-Z0-9_]{2,30}")) {
+            throw new InvalidCatalogDataException(
+                    "Biller code must contain 2-30 uppercase letters, digits or underscores");
+        }
+        if (billers.existsByCodeIgnoreCase(req.code())) {
+            throw new CatalogConflictException("Biller code already exists: " + req.code());
+        }
         if (billers.existsByNameIgnoreCase(req.name())) {
             throw new CatalogConflictException("Biller already exists: " + req.name());
         }
         BillerEntity saved = billers.save(
-                new BillerEntity(req.name(), req.category(), req.protocol()));
+                new BillerEntity(req.code(), req.name(), req.category(), req.protocol()));
         audit.record(actor, "CATALOG_BILLER_CREATED", BILLER, saved.getId(), req.reason());
         return BillerResponse.of(saved);
     }
 
     /** Edits a biller. */
     public BillerResponse editBiller(UUID billerId, BillerUpdateRequest req, UUID actor) {
+        requireAdmin(actor);
         BillerEntity biller = requireBiller(billerId);
         biller.setName(req.name());
         biller.setCategory(req.category());
@@ -61,6 +74,7 @@ public class CatalogAdminService {
     /** Enables or disables a biller. */
     public BillerResponse setBillerActive(UUID billerId, boolean active, String reason,
                                           UUID actor) {
+        requireAdmin(actor);
         BillerEntity biller = requireBiller(billerId);
         biller.setActive(active);
         audit.record(actor, active ? "CATALOG_BILLER_ENABLED" : "CATALOG_BILLER_DISABLED",
@@ -70,13 +84,22 @@ public class CatalogAdminService {
 
     /** Adds a service under a biller. */
     public ServiceResponse addService(UUID billerId, ServiceRequest req, UUID actor) {
+        requireAdmin(actor);
         requireBiller(billerId);
+        if (req.code() == null || !req.code().matches("[A-Z0-9_]{2,30}")) {
+            throw new InvalidCatalogDataException(
+                    "Service code must contain 2-30 uppercase letters, digits or underscores");
+        }
+        if (services.existsByCodeIgnoreCase(req.code())) {
+            throw new CatalogConflictException("Service code already exists: " + req.code());
+        }
         if (services.existsByBillerIdAndNameIgnoreCase(billerId, req.name())) {
             throw new CatalogConflictException("Service already exists: " + req.name());
         }
         validateRange(req.minAmount(), req.maxAmount());
         BillerServiceEntity saved = services.save(
-                new BillerServiceEntity(billerId, req.name(), req.minAmount(), req.maxAmount()));
+                new BillerServiceEntity(billerId, req.code(), req.name(), req.minAmount(),
+                        req.maxAmount()));
         audit.record(actor, "CATALOG_SERVICE_CREATED", BILLER_SERVICE, saved.getId(),
                 req.reason());
         return ServiceResponse.of(saved, List.of());
@@ -84,6 +107,7 @@ public class CatalogAdminService {
 
     /** Edits a service's name and amount limits. */
     public ServiceResponse editService(UUID serviceId, ServiceUpdateRequest req, UUID actor) {
+        requireAdmin(actor);
         BillerServiceEntity service = requireService(serviceId);
         validateRange(req.minAmount(), req.maxAmount());
         service.setName(req.name());
@@ -98,6 +122,7 @@ public class CatalogAdminService {
     /** Enables or disables a service. */
     public ServiceResponse setServiceActive(UUID serviceId, boolean active, String reason,
                                             UUID actor) {
+        requireAdmin(actor);
         BillerServiceEntity service = requireService(serviceId);
         service.setActive(active);
         audit.record(actor, active ? "CATALOG_SERVICE_ENABLED" : "CATALOG_SERVICE_DISABLED",
@@ -109,6 +134,7 @@ public class CatalogAdminService {
     /** Replaces the required input fields of a service. */
     public ServiceResponse replaceRequiredFields(UUID serviceId, List<FieldRequest> requests,
                                                  String reason, UUID actor) {
+        requireAdmin(actor);
         BillerServiceEntity service = requireService(serviceId);
         long distinct = requests.stream().map(FieldRequest::name).distinct().count();
         if (distinct != requests.size()) {
@@ -133,6 +159,16 @@ public class CatalogAdminService {
     private BillerServiceEntity requireService(UUID id) {
         return services.findById(id)
                 .orElseThrow(() -> new CatalogNotFoundException("Service not found: " + id));
+    }
+
+    private void requireAdmin(UUID actorId) {
+        if (actorId == null) {
+            throw new CatalogAuthorizationException("An administrator account is required");
+        }
+        if (!authorization.isAdministrator(actorId)) {
+            throw new CatalogAuthorizationException(
+                    "Actor is not an existing administrator account");
+        }
     }
 
     private static void validateRange(BigDecimal min, BigDecimal max) {

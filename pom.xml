@@ -28,7 +28,7 @@
 	<properties>
 		<java.version>21</java.version>
 		<jacoco.version>0.8.13</jacoco.version>
-		<jacoco.minimum>0.60</jacoco.minimum>
+		<jacoco.minimum>0.70</jacoco.minimum>
 	</properties>
 	<dependencies>
 		<dependency>

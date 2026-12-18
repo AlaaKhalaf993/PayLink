@@ -26,6 +26,7 @@ public class PaymentService implements BillerCallbackListener {
   private final ServiceRulesPort serviceRules;
   private final FeePort fees;
   private final FraudPort fraud;
+  private final AgentValidationPort agents;
   private final WalletPort wallet;
   private final BillerAdapters billers;
   private final PaymentEventPublisher events;
@@ -38,6 +39,7 @@ public class PaymentService implements BillerCallbackListener {
           ServiceRulesPort serviceRules,
           FeePort fees,
           FraudPort fraud,
+          AgentValidationPort agents,
           WalletPort wallet,
           BillerAdapters billers,
           PaymentEventPublisher events,
@@ -47,6 +49,7 @@ public class PaymentService implements BillerCallbackListener {
     this.serviceRules = serviceRules;
     this.fees = fees;
     this.fraud = fraud;
+    this.agents = agents;
     this.wallet = wallet;
     this.billers = billers;
     this.events = events;
@@ -55,11 +58,15 @@ public class PaymentService implements BillerCallbackListener {
 
   /** Pays once per (account, idempotency key). */
   public Payment pay(PayCommand command) {
+    if (command.agentAccountId() != null && !agents.isAgent(command.agentAccountId())) {
+      throw new IllegalArgumentException("Agent account does not exist or is not an agent");
+    }
     String requestHash = sha256(String.join("|",
             String.valueOf(command.billerId()),
             String.valueOf(command.serviceId()),
             command.billerAccountRef(),
-            command.amount().amount().toPlainString()));
+            command.amount().amount().toPlainString(),
+            String.valueOf(command.agentAccountId())));
     String paymentId = idempotency.execute(command.accountId(), command.idempotencyKey(),
             requestHash, () -> process(command).toString());
     return payments.findById(UUID.fromString(paymentId)).orElseThrow();
@@ -109,7 +116,7 @@ public class PaymentService implements BillerCallbackListener {
     return new Payment(UUID.randomUUID(), command.accountId(), command.billerId(),
             command.serviceId(), command.billerAccountRef(), command.idempotencyKey(),
             new Reference(UUID.randomUUID().toString()), command.amount(), Money.of("0.00"),
-            PaymentStatus.INITIATED, null);
+            PaymentStatus.INITIATED, null, command.agentAccountId());
   }
 
   private Optional<String> refusalFor(PayCommand command) {

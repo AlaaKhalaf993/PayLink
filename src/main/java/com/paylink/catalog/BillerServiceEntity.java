@@ -24,6 +24,9 @@ public class BillerServiceEntity {
     @Column(nullable = false, length = 100)
     private String name;
 
+    @Column(nullable = false, unique = true, length = 30)
+    private String code;
+
     @Column(name = "min_amount", nullable = false, precision = 19, scale = 2)
     private BigDecimal minAmount;
 
@@ -37,9 +40,10 @@ public class BillerServiceEntity {
     protected BillerServiceEntity() {
     }
 
-    public BillerServiceEntity(UUID billerId, String name,
+    public BillerServiceEntity(UUID billerId, String code, String name,
                                BigDecimal minAmount, BigDecimal maxAmount) {
         this.billerId = billerId;
+        this.code = code;
         this.name = name;
         this.minAmount = minAmount;
         this.maxAmount = maxAmount;
@@ -56,6 +60,10 @@ public class BillerServiceEntity {
 
     public String getName() {
         return name;
+    }
+
+    public String getCode() {
+        return code;
     }
 
     public void setName(String name) {

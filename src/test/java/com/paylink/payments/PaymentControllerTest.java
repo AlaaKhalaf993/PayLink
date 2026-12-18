@@ -2,8 +2,10 @@ package com.paylink.payments;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.mockito.ArgumentCaptor.forClass;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.paylink.billers.BillerAdapters;
@@ -16,6 +18,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -42,6 +45,19 @@ class PaymentControllerTest {
     assertEquals(PAYMENT_ID, view.id());
     assertEquals("COMPLETED", view.status());
     assertEquals(new BigDecimal("180.50"), view.amount());
+  }
+
+  @Test
+  void forwardsOptionalAgentAttributionToPaymentService() {
+    UUID agentId = UUID.randomUUID();
+    when(service.pay(any())).thenReturn(payment(PaymentStatus.COMPLETED, null));
+
+    controller.pay("agent-key", new PaymentController.PayRequest(ACCOUNT, "ELECTRO", "METER",
+            "M-1", new BigDecimal("180.50"), agentId));
+
+    ArgumentCaptor<PayCommand> command = forClass(PayCommand.class);
+    verify(service).pay(command.capture());
+    assertEquals(agentId, command.getValue().agentAccountId());
   }
 
   @Test

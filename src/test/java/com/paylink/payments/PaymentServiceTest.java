@@ -1,6 +1,7 @@
 package com.paylink.payments;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
@@ -36,6 +37,7 @@ class PaymentServiceTest {
   private final WalletPort wallet = mock(WalletPort.class);
   private final FeePort fees = mock(FeePort.class);
   private final FraudPort fraud = mock(FraudPort.class);
+  private final AgentValidationPort agents = mock(AgentValidationPort.class);
   private final ServiceRulesPort rules = mock(ServiceRulesPort.class);
   private final BillerAdapter biller = mock(BillerAdapter.class);
   private final BillerId billerId = mock(BillerId.class);
@@ -71,12 +73,17 @@ class PaymentServiceTest {
     when(fraud.rejectionReason(any(), any())).thenReturn(Optional.empty());
     when(rules.rejectionReason(any(), any())).thenReturn(Optional.empty());
     when(wallet.placeHold(any(), any(), any())).thenReturn(true);
-    service = new PaymentService(idempotency, repository, rules, fees, fraud, wallet,
-        new BillerAdapters(Map.of(billerId, biller)), events::add, clock);
+    service = new PaymentService(idempotency, repository, rules, fees, fraud,
+        agents, wallet, new BillerAdapters(Map.of(billerId, biller)), events::add, clock);
   }
 
   private PayCommand command(String key) {
     return new PayCommand(account, billerId, serviceId, "METER-1", Money.of("100.00"), key);
+  }
+
+  private PayCommand command(String key, UUID agentId) {
+    return new PayCommand(account, billerId, serviceId, "METER-1", Money.of("100.00"), key,
+        agentId);
   }
 
   private Payment payWith(BillerOutcome outcome) {
@@ -150,6 +157,46 @@ class PaymentServiceTest {
 
     assertThat(second.id()).isEqualTo(first.id());
     verify(biller, times(1)).pay(any());
+  }
+
+  @Test
+  void persistsValidatedAgentAttributionWithThePayment() {
+    UUID agentId = UUID.randomUUID();
+    when(agents.isAgent(agentId)).thenReturn(true);
+    when(biller.pay(any())).thenReturn(BillerOutcome.CONFIRMED);
+
+    Payment payment = service.pay(command("agent-key", agentId));
+
+    assertThat(payment.agentAccountId()).isEqualTo(agentId);
+    assertThat(payment.status()).isEqualTo(PaymentStatus.COMPLETED);
+  }
+
+  @Test
+  void rejectsUnknownOrNonAgentAttributionBeforeCreatingAPayment() {
+    UUID customerId = UUID.randomUUID();
+    when(agents.isAgent(customerId)).thenReturn(false);
+
+    assertThatThrownBy(() -> service.pay(command("bad-agent-key", customerId)))
+        .isInstanceOf(IllegalArgumentException.class)
+        .hasMessageContaining("not an agent");
+
+    assertThat(saved).isEmpty();
+    verify(biller, never()).pay(any());
+  }
+
+  @Test
+  void idempotencyTreatsDifferentAgentAttributionAsDifferentRequestData() {
+    UUID firstAgent = UUID.randomUUID();
+    UUID secondAgent = UUID.randomUUID();
+    when(agents.isAgent(firstAgent)).thenReturn(true);
+    when(agents.isAgent(secondAgent)).thenReturn(true);
+    when(biller.pay(any())).thenReturn(BillerOutcome.CONFIRMED);
+
+    service.pay(command("agent-idempotency-key", firstAgent));
+
+    assertThatThrownBy(() -> service.pay(command("agent-idempotency-key", secondAgent)))
+        .isInstanceOf(IdempotencyConflictException.class);
+    verify(biller).pay(any());
   }
 
   @Test

@@ -10,4 +10,6 @@ public interface BillerRepository extends JpaRepository<BillerEntity, UUID> {
     List<BillerEntity> findByActiveTrueOrderByNameAsc();
 
     boolean existsByNameIgnoreCase(String name);
+
+    boolean existsByCodeIgnoreCase(String code);
 }

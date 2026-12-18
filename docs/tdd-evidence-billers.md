@@ -5,11 +5,9 @@ change request) and the TopUpNet adapter with its callback. Every hash below is 
 read from `git log --reverse --no-merges` on the adapter folders (`src/main` and `src/test`).
 All commits are from 2026-12-12 and carry `AI: Claude`.
 
-How to check: `git show --stat <hash>` shows that a `test:` commit changes only files under
-`src/test`, and a `feat:` or `refactor:` commit changes only files under `src/main`. The
-`test:` commits were pushed while the CI was red on purpose (CONTRIBUTING allows it), for
-example runs #142, #144, #147 and #166 on the `feat/billers-topupnet` and `feat/billers-wiring`
-branches.
+How to check: `git show --name-only <hash>` shows that a `test:` commit changes only files under
+`src/test`, and a `feat:` or `refactor:` commit changes only files under `src/main`, with one
+exception: `ef05f9d` (the `BillerAdapters` test) also changes `src/main/resources/application.properties`.
 
 ## 1. AquaCo adapter
 

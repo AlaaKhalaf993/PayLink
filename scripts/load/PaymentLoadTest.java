@@ -56,7 +56,7 @@ public class PaymentLoadTest {
       int index = i;
       String accountId = accountFor(index / perAccount, accounts);
       String body = "{\"accountId\":\"" + accountId + "\",\"billerCode\":\"ELECTROCO\","
-          + "\"serviceCode\":\"ELECTRICITY\",\"billerAccountRef\":\"meter-load\","
+          + "\"serviceCode\":\"ELECTRICITY\",\"billerAccountRef\":\"M-1\","
           + "\"amount\":10.00}";
       HttpRequest request = HttpRequest.newBuilder(URI.create(baseUrl + "/api/payments"))
           .header("Content-Type", "application/json")

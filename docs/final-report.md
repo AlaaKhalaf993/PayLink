@@ -1,4 +1,4 @@
-# PayLink — Year Work Project Final Report
+# PayLink — Final Project Report
 
 ## 1. Overview and Official Roles
 
@@ -85,9 +85,13 @@ RabbitMQ configuration and consumer classes are present. The first inspected smo
 
 ### Existing generated evidence
 
-A local `mvnw.cmd clean verify` completed successfully on 2026-12-18 at 16:26:45 (+02:00); its Surefire reports contain 325 tests across 67 suites, with 0 failures, 0 errors and 0 skipped tests. That local run's JaCoCo CSV totals are 1,974 covered lines and 561 missed lines, for **77.87% line coverage** (`1974 / (1974 + 561)`). Separately, GitHub Actions run [PayLink CI #424](https://github.com/AlaaKhalaf993/PayLink/actions/runs/50402159193), on `main` commit `510ba0e50b069542c885eb79cd463d57a2651690` (2026-12-18), independently confirms **327 tests, 0 failures, 0 errors and 0 skipped**, `BUILD SUCCESS`, 0 Checkstyle violations, and that all JaCoCo coverage checks were met. The CI log does not expose the exact percentage in its plain-text output; use the attached `coverage-report` artifact for the precise CI percentage rather than assuming it is identical to the local 77.87%. The Maven gate is configured at 70% (`jacoco.minimum` in `pom.xml`). Checkstyle reports 0 violations, but the log contains warnings about missing Javadoc; describe this as a passing build with warnings, not a warning-free build. The CI run also uploaded `test-reports` and `coverage-report` artifacts.
+The final local `mvnw.cmd clean verify` run completed successfully on 2026-12-19 in 1 minute 25 seconds: **328 tests, 0 failures, 0 errors and 0 skipped**. Checkstyle reported **0 violations**. JaCoCo analyzed 217 classes for the report and 206 classes for the configured check; all configured coverage checks passed. The supplied JaCoCo HTML summary screenshot reports **75% instruction coverage, 65% branch coverage and approximately 77.8% line coverage** (1,966 covered of 2,527 total lines). The configured JaCoCo gate is a minimum **70% line coverage at bundle level**; the project passes that gate. Instruction and branch coverage are different metrics and should not be compared directly to the line-coverage threshold.
 
-The README's dated local coverage statement and 70% configured gate are retained as separate evidence; later CI summaries are cited independently and are not treated as identical percentage measurements. The earlier Maven-cache lock issue is resolved for this successful run.
+**JaCoCo HTML summary:**
+
+![JaCoCo coverage summary](evidence/jacoco-coverage-summary.svg)
+
+The local Maven verification result is recorded above. The CI verification evidence is also linked in the checklist below; CI artifacts should be used for independent reproduction.
 
 ### Hard cases
 
@@ -133,7 +137,7 @@ NFR-02 requires 100 payments/second for 60 seconds (6,000 payment requests), wit
 
 The first fixture run failed the completion-rate condition because 200 accounts each reached the velocity rule after five payments. PR #102 increased the seeded test population to 1,200 accounts without weakening the production fraud/velocity rules. The corrected run then completed all 6,000 payments. The initial timeout experiments remain historical diagnostic evidence and are not the final acceptance result.
 
-The result screenshot is included in the final evidence package. The on-demand workflow definition is [load.yml](../.github/workflows/load.yml); run history is available from [GitHub Actions](https://github.com/AlaaKhalaf993/PayLink/actions/workflows/load.yml).
+The measured NFR-02 result is documented in [performance.md](performance.md), and the on-demand workflow and run history are available from [GitHub Actions](https://github.com/AlaaKhalaf993/PayLink/actions/workflows/load.yml).
 
 ## 5. Change Request — ElectroCo v2
 
@@ -231,7 +235,7 @@ Lessons:
 ## Final submission checklist
 
 - [x] Official role matrix: names, student IDs and roles verified against the team's confirmed list (four members).
-- [x] Local `mvnw.cmd clean verify`: 325 tests, 0 failures/errors/skips; 77.87% line coverage; 70% gate passed (2026-12-18 16:26:45 +02:00).
+- [x] Final local `mvnw.cmd clean verify` (2026-12-19): 328 tests, 0 failures/errors/skips; 0 Checkstyle violations; JaCoCo configured 70% line-coverage gate passed.
 - [x] GitHub Actions `main` CI: 327 tests, 0 failures/errors/skips; JaCoCo gate passed; Checkstyle 0 violations; image build and smoke-test passed (run #424).
 - [x] HC-2 real-delay test: `PaymentUnknownWithRealDelayTest` passed in CI run #430; test duration 12.16 seconds; the 10-second biller timeout leaves payment `UNKNOWN` and preserves the wallet hold.
 - [x] NFR-02 acceptance run (2026-12-19): 6,000/6,000 COMPLETED, 100.0 payments/s over 60.01 seconds, 0 technical errors; p50 85 ms, p95 4,165 ms, p99 4,899 ms. PASS. The earlier failed runs and their causes remain documented in the load-test history.
@@ -243,10 +247,11 @@ Lessons:
 - [x] Screenshot evidence: Swagger UI and `/actuator/health` (`UP`).
 - [x] Screenshot evidence: Docker Compose stack; application, PostgreSQL and RabbitMQ are healthy, and all three mock billers are running.
 - [x] Screenshot evidence: NFR-02 acceptance run, 6,000/6,000 COMPLETED at 100 payments/s.
-- [ ] Screenshot evidence: JaCoCo summary and Maven `clean verify` success — capture from the final local revision before submission.
+- [x] JaCoCo summary evidence: 75% instruction, 65% branch and approximately 77.8% line coverage; configured 70% line-coverage gate passed. A derived summary graphic is included; the original screenshot was supplied in chat.
+- [x] Final local Maven verification (2026-12-19): `BUILD SUCCESS`, 328 tests, 0 failures/errors/skips and 0 Checkstyle violations. The Maven console screenshot was supplied during final evidence review; retain it alongside this report if separate image files are required.
 - [ ] Screenshot evidence: final demo recording/flow — attach if required by the course brief.
 
 
 ## Final local verification (2026-12-19)
 
-The final local `mvnw clean verify` run completed with **BUILD SUCCESS** in 1 minute 25 seconds. Maven reported **328 tests run, 0 failures, 0 errors and 0 skipped**. Checkstyle reported **0 violations**. JaCoCo analyzed 217 classes for the report and 206 classes for the configured check; **all coverage checks were met**. The exact percentage breakdown should be taken from `target/site/jacoco/index.html` and attached separately if required.
+The final local `mvnw clean verify` run completed with **BUILD SUCCESS** in 1 minute 25 seconds. Maven reported **328 tests run, 0 failures, 0 errors and 0 skipped**. Checkstyle reported **0 violations**. JaCoCo analyzed 217 classes for the report and 206 classes for the configured check; **all coverage checks were met**. The JaCoCo summary graphic above transcribes the supplied screenshot values. It shows 75% instruction coverage, 65% branch coverage and approximately 77.8% line coverage; the configured 70% line-coverage gate passed.

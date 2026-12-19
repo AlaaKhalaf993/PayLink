@@ -1,20 +1,23 @@
 # Final submission evidence
 
-The final report and PDF evidence appendix were assembled on 2026-12-19.
+## Test evidence
 
-## Captured screenshots included in the PDF appendix
-
-| Evidence | What it demonstrates |
+| Evidence | Verified result |
 |---|---|
-| Swagger UI | PayLink API documentation and endpoint groups at localhost:8081. |
-| Actuator health | `/actuator/health` returns `{"status":"UP"}`. |
-| Docker Compose | Application, PostgreSQL and RabbitMQ are healthy; AquaCo, ElectroCo and TopUpNet mock services are running. |
-| NFR-02 | 6,000/6,000 COMPLETED, 100.0 payments/s, 60.01 seconds, 0 errors; p50 85 ms, p95 4,165 ms, p99 4,899 ms. |
+| Maven clean verify | `BUILD SUCCESS`; 328 tests; 0 failures, 0 errors, 0 skipped; 0 Checkstyle violations. |
+| JaCoCo | 75% instruction coverage, 65% branch coverage and approximately 77.8% line coverage. The configured minimum is 70% line coverage at bundle level; the gate passed. |
+| NFR-02 load test | 6,000/6,000 COMPLETED; 100 payments/sec for 60.01 seconds; 0 technical errors; p50 85 ms, p95 4,165 ms, p99 4,899 ms. |
 
-The screenshot captures were supplied as conversation attachments and are embedded in the generated PDF appendix. The original image files have not been committed individually to this folder.
+### JaCoCo visual summary
 
-## Still required before final sign-off
+The graphic below transcribes the totals visible in the supplied JaCoCo HTML screenshot. It is a summary graphic, not the original screenshot.
 
-- Capture the final local `./mvnw.cmd clean verify` output and JaCoCo HTML summary from the exact submission revision, or attach the corresponding successful CI artifacts.
-- Add the final demo recording/link if required by the course brief.
-- Review and merge the final documentation PR after the existing NFR-02 performance-documentation PR is resolved.
+![JaCoCo coverage summary](jacoco-coverage-summary.svg)
+
+### Linked execution evidence
+
+- [NFR-02 workflow and run history](../../actions/workflows/load.yml)
+- [PayLink CI run #435](https://github.com/AlaaKhalaf993/PayLink/actions/runs/50410919066) — 328 tests, JaCoCo gate, Docker build and strengthened smoke test passed.
+- [End-to-end payment run #101](https://github.com/AlaaKhalaf993/PayLink/actions/runs/50410919051) — payment and ledger verification passed.
+
+Swagger/Health and Docker Compose screenshots were reviewed in the conversation. Their original binary image files, along with the original Maven console screenshot and load-test screenshot, were not available as files to upload during this GitHub update; the verified results are recorded and linked above.

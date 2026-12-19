@@ -10,7 +10,7 @@ Core modules: `accounts`, `catalog`, `billers`, `fees`, `fraud`, `payments`, `no
 
 ### Official team roles and contributions
 
-The team confirmed the following official name, student-ID and role mapping for the final report. This table is the single source of truth for the team contribution section.
+The team confirmed the following official name, student-ID and role mapping for the final report. This table is the single source of truth for the team contribution section. Representative implementation commits and the distinction between agreed ownership and GitHub authorship are recorded in [docs/team-contribution-audit.md](team-contribution-audit.md).
 
 | Person | Student ID | Official name | Official role |
 | --- | --- | --- | --- |

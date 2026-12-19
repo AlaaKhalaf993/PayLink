@@ -26,7 +26,6 @@ public class PaymentLoadTest {
     int accounts = args.length > 3 ? Integer.parseInt(args[3]) : 200;
 
     int total = rps * seconds;
-    int perAccount = (total + accounts - 1) / accounts;
 
     System.out.printf("Target: %d payments at %d/s for %ds over %d accounts%n",
         total, rps, seconds, accounts);
@@ -54,9 +53,10 @@ public class PaymentLoadTest {
       }
       inFlight.acquire();
       int index = i;
-      String accountId = accountFor(index / perAccount, accounts);
+      // Spread requests across all seeded wallets instead of bursting 30 locks onto one wallet.
+      String accountId = accountFor(index, accounts);
       String body = "{\"accountId\":\"" + accountId + "\",\"billerCode\":\"ELECTROCO\","
-          + "\"serviceCode\":\"ELECTRICITY\",\"billerAccountRef\":\"meter-load\","
+          + "\"serviceCode\":\"ELECTRICITY\",\"billerAccountRef\":\"M-1\","
           + "\"amount\":10.00}";
       HttpRequest request = HttpRequest.newBuilder(URI.create(baseUrl + "/api/payments"))
           .header("Content-Type", "application/json")

@@ -60,17 +60,32 @@ The generator can also be run on its own against any environment, without Docker
 
 ## Results
 
+Latest acceptance run: 2026-12-19, after PR #102 was merged to `main` (commit `121b7b0`). The workflow used 100 payments/second for 60 seconds over 1,200 seeded accounts.
+
+| Metric | Target / threshold | Measured |
+|---|---:|---:|
+| Payments sent | 6,000 | 6,000 |
+| COMPLETED | At least 5,700 | 6,000 |
+| Other outcomes | 0 expected | 0 |
+| Throughput | At least 95/s | 100.0/s |
+| Elapsed | 60 s | 60.01 s |
+| p50 / p95 / p99 | Reported | 85 / 4,165 / 4,899 ms |
+| Errors | 0 | 0 |
+
+**NFR-02: PASS.** All 6,000 payments completed and the target throughput was achieved. The p95 and p99 figures are included as measured; NFR-02 does not specify a latency acceptance threshold.
+
+Historical runs:
+
 | Run | Payments sent | COMPLETED | Other outcomes | Throughput | p50 / p95 / p99 |
 |---|---:|---:|---|---:|---|
 | Baseline, run #503897 | 6,000 | 0 | 6,000 timeouts | 16.4/s | 29,999 / 30,000 / 30,000 ms |
 | Pool-size experiment, run #504101 | 6,000 | 0 | 573 HTTP 500 NO_STATUS; 5,427 timeouts | 16.5/s | 29,999 / 30,000 / 30,001 ms |
-| Corrective code, PR #101 | not measured | not measured | fresh NFR-02 run required | not measured | not measured |
+| First 200-account fixture | 6,000 | 1,000 | 5,000 REJECTED | 100.0/s | 8 / 2,647 / 3,643 ms |
+| Corrected 1,200-account fixture | 6,000 | 6,000 | 0 | 100.0/s | 85 / 4,165 / 4,899 ms |
 
-The first two rows are historical failed experiments, not acceptance results. Run #504101 took 362.54 seconds and reported Hikari at 30 active connections with 200 waiting; the fixture also used an invalid ElectroCo meter and burst-grouped requests. PR #101 (merged into main as `8475dfa7`) corrects the meter to M-1, distributes requests round-robin over 200 wallets, disables Open EntityManager in View and disables SQL logging by default. Its CI verification passed on retry (attempt 2) on 2026-12-19, but that is not a performance measurement. A fresh manual NFR-02 run against merged main commit `8475dfa7` is still required. NFR-02 remains **NOT MET** until that run reaches the stated threshold.
+The 200-account fixture reached the velocity limit: each customer is blocked after five payments in sixty seconds. PR #102 increased the test fixture to 1,200 verified customers, keeping production fraud limits unchanged. The corrected acceptance run then completed all requests. Earlier timeout experiments remain recorded as historical diagnostics, not as the final result.
 
-The first attempt is worth keeping in the record: with 200 customers it answered 1000 COMPLETED
-and 5000 REJECTED at a correct 100 payments per second, and the run failed on the outcome count,
-not on the throughput.
+The workflow is on-demand: [NFR-02 load test workflow](../.github/workflows/load.yml). The final run screenshot is part of the final evidence package.
 
 ## Why the load test seeds its own customers
 

@@ -7,7 +7,7 @@ Status column: what the code in `main` actually does as of 18 Dec 2026, not what
 | Module | Package | Owner | Tables it owns | Publishes | Consumes | Status (18 Dec) |
 | --- | --- | --- | --- | --- | --- | --- |
 | accounts | com.paylink.accounts | Alaa | accounts, wallets, ledger_entries, holds, top_ups | none | none | implemented (hexagonal); tests run on CI. Implements `shared.AccountContacts` for the notification path |
-| catalog | com.paylink.catalog | Shaza | billers, biller_services, biller_required_fields | none | none | done |
+| catalog | com.paylink.catalog | Alaa | billers, biller_services, biller_required_fields | none | none | implemented; catalog validation/status work is in Alaa's PR history |
 | payments | com.paylink.payments | Abdelrahman | payments, payment_status_history, idempotency_records, refund_requests | PaymentEvent (through `PaymentEventPublisher`) | BillerResult | state machine and orchestration implemented; publishes through the in-process or Rabbit publisher |
 | billers | com.paylink.billers | Shaza | biller_callbacks, requery_attempts | SettlementFileReceived (not yet: no publisher in main) | none | adapters implemented (AquaCo, ElectroCo, TopUpNet); settlement-file parsing still not in main, so nothing publishes `SettlementFileReceived` yet |
 | fees | com.paylink.fees | Alaa | fee_rules, promotions, commissions | none | PaymentEvent (commission) | implemented; agent commission listener wired to the same event |

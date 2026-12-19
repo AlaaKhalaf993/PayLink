@@ -8,19 +8,32 @@ PayLink is a Java 21 and Spring Boot 4.2 digital-wallet and bill-payment backend
 
 Core modules: `accounts`, `catalog`, `billers`, `fees`, `fraud`, `payments`, `notifications`, `reconciliation`, and shared `shared`/cross-cutting audit code.
 
-### Ownership and role record
+### Official team roles and contributions
 
-The repository has inconsistent role tables and person numbers. The following table separates the strongest documented records rather than silently combining them.
+The team confirmed the following official name, student-ID and role mapping for the final report. This table is the single source of truth for the team contribution section. Representative implementation commits and the distinction between agreed ownership and GitHub authorship are recorded in [docs/team-contribution-audit.md](team-contribution-audit.md).
 
-| Documented role               | Phase 1 evidence                                                                                                                                                                                            | Phase 2 evidence                                                                                                                                                              | Name/owner                                                                                       |
-| ----------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
-| Requirements / Product Lead   | README: requirements and fees/fraud ownership; [tagged assignment](c:/Users/G15/Documents/Codex/2026-12-18/new-chat/outputs/paylink-task-assignments.md): Person 1 owns wallet/product scope                | [tagged assignment](c:/Users/G15/Documents/Codex/2026-12-18/new-chat/outputs/paylink-task-assignments.md): final-report assembly and demo scenarios                           | Alaa (README/`docs/design/ownership.md`)                                                         |
-| Quality / DevOps Lead         | README: repository, Docker, CI and billers described for Person 3; [tagged assignment](c:/Users/G15/Documents/Codex/2026-12-18/new-chat/outputs/paylink-task-assignments.md): Person 2 for payments/quality | [tagged assignment](c:/Users/G15/Documents/Codex/2026-12-18/new-chat/outputs/paylink-task-assignments.md): GitHub Actions, JaCoCo gate, deployment, rollback and load test    | Abdelrahman Ahmed Ashry / Abdelrahman (payments); Shaza (billers/quality)                        |
-| Architecture Lead             | `docs/design/README.md`: Abdelrahman Ahmed Ashry owns architecture, glossary and diagrams                                                                                                                   | [tagged assignment](c:/Users/G15/Documents/Codex/2026-12-18/new-chat/outputs/paylink-task-assignments.md): architecture/events lead is Person 4                               | Abdelrahman Ahmed Ashry / Abdelrahman; Mariam Mohamed Ali owns Phase 2 events and reconciliation |
-| Data / Integration Lead       | README: catalog, notifications, ER and reconciliation                                                                                                                                                       | [tagged assignment](c:/Users/G15/Documents/Codex/2026-12-18/new-chat/outputs/paylink-task-assignments.md): Person 4 owns notifications, reconciliation and RabbitMQ consumers | Mariam Mohamed Ali                                                                               |
-| Billers / Infrastructure Lead | [tagged assignment](c:/Users/G15/Documents/Codex/2026-12-18/new-chat/outputs/paylink-task-assignments.md): Person 3 owns billers and infrastructure                                                         | Phase 2: Docker/Compose, ElectroCo v2 and local/cloud deployment comparison                                                                                                   | Shaza                                                                                            |
+| Person | Student ID | Official name | Official role |
+| --- | --- | --- | --- |
+| 1 | 20242049 | Alaa Khalaf AbdElmotamed | Wallet & Product Lead |
+| 2 | 20240290 | Abdelrahman Ahmed Ashry | Payments & Quality / DevOps Lead |
+| 3 | 20240274 | Shaza Mosad Abdelrahman | Billers & Infra Lead |
+| 4 | 20240581 | Mariam Mohamed Ali | Architecture & Events Lead |
 
-The repository does not contain one authoritative, name-based Phase 1/Phase 2 role matrix. [TODO: verify the submitted team list and replace the split roles above with the signed, official team sheet.]
+#### Contribution summary
+
+| Team member | Main implementation and ownership areas |
+| --- | --- |
+| Alaa Khalaf AbdElmotamed — Wallet & Product Lead | Accounts/wallet, ledger, holds, top-ups and reversal; fixed/percentage/tiered fees, promotions and agent commission; fraud chain, catalog and audit log. Assigned case/requirement IDs shown in the team sheet: 4, 7, 16, 17, 18, 19, 21, 24 and 25. Related patterns: Strategy and Chain of Responsibility. Also coordinates final-report assembly, demo scenarios/recording preparation and tracking open decisions D-09 through D-18 before implementation. |
+| Abdelrahman Ahmed Ashry — Payments & Quality / DevOps Lead | Payment state machine (8 states/9 transitions), orchestration, idempotency, refund requests and UNKNOWN retries/Command. Assigned case/requirement IDs shown in the team sheet: 1 (idempotency), 3 (AquaCo refusal), 13, 20, 27 and 28. Owns GitHub Actions build/lint/tests, JaCoCo >70% gate, image build, main deployment health-check/rollback pipeline, NFR-02 load test (100 payments/sec target), TDD/commit evidence, README/PR rules, 20+ API endpoints and OpenAPI. Related patterns: State and Command. |
+| Shaza Mosad Abdelrahman — Billers & Infra Lead | Initial Maven/pom skeleton, Flyway V1 from the ER, shared Money/package structure, Dockerfiles and Compose; ElectroCo/AquaCo/TopUpNet adapters (NetCo optional), three failure-capable mocks, callbacks, timeout and settlement parsing. Assigned case IDs shown in the team sheet: 2 (ElectroCo 12-second response), 6 (duplicate callback) and 8 (new biller). Owns ElectroCo v2 change request/diff-stat and the one-page deployment comparison. Related pattern: Adapter and Factory. |
+| Mariam Mohamed Ali — Architecture & Events Lead | Architecture/module boundaries; notifications (SMS/email templates and push, retry x3), RabbitMQ in Compose/event-driven integration, settlement reconciliation and difference reports. Assigned case/requirement IDs shown in the team sheet: 5 (notification retries), 7 (settlement discrepancy), 23 and 26. Owns the three ADRs (architecture style, module communication and data ownership), performance/availability/modifiability analysis, ownership table, pattern folders and module/sequence diagrams. Related pattern: Observer. |
+
+Person 1 coordinates final-report assembly, demo scenarios and tracking open decisions 09-D through 18-D. Recording the demo and final sign-off remain team-level deliverables; individual module ownership remains as listed above.
+
+### Final demo recording
+
+Final project demo: [PayLink Demo Google Drive folder](https://drive.google.com/drive/folders/1qSJE81PbA4iqpZ9Pe1HpS_1b3hZx69e0?usp=sharing).
+
 
 ## 2. Architecture and ADRs
 
@@ -55,7 +68,7 @@ The 8-state machine has 9 allowed transitions. `COMPLETED`, `REJECTED`, and `REF
 
 The current Compose stack includes RabbitMQ 4 and sets `PAYLINK_BROKER_ENABLED=true`, while the default Spring configuration can remain in-process. The intended topology uses durable exchanges `paylink.payments` and `paylink.settlements`, separate consumer queues, dead-letter exchange `paylink.dlx`, publisher confirms and manual consumer acknowledgement. `PaymentEvent` uses `eventId` for dedupe and `SettlementFileReceived` uses `fileRef` for settlement-file identity.
 
-Actual implementation status should be verified against the running stack; RabbitMQ configuration and consumer classes are present, but at least one ADR explicitly records unresolved delivery and dedupe gaps. [TODO: attach a successful RabbitMQ smoke/e2e log or mark broker validation incomplete.]
+RabbitMQ configuration and consumer classes are present. The first inspected smoke run (#430) exposed two defects: its request used `meter-1` although the ElectroCo mock accepts `M-1`, and Jackson serialized the derived `isFailure()` helper as an unexpected `failure` property. Both consumers rejected the event and no notification row was stored; the old workflow still reported success because it did not assert the payment status or notification count. PR #99 fixed the JSON contract with `@JsonIgnore`, added a serialization round-trip regression test, used the valid mock meter, and made the smoke test assert `COMPLETED` plus a persisted notification. It was merged to `main` as commit `562ab1c`. **Verified after the fix:** CI run #435 completed the payment as `COMPLETED`, found 1 notification row, and logged the SMS sender handling the completed payment. This is direct RabbitMQ broker-path evidence, not just proof that the broker container started.
 
 ## 3. Design Patterns Catalogue
 
@@ -72,16 +85,16 @@ Actual implementation status should be verified against the running stack; Rabbi
 
 ### Existing generated evidence
 
-A fresh local `mvnw.cmd clean verify` completed successfully on 2026-12-18 at 16:26:45 (+02:00). The resulting Surefire reports contain 325 tests across 67 suites, with 0 failures, 0 errors and 0 skipped tests. JaCoCo CSV totals are 1,974 covered lines and 561 missed lines, for **77.87% line coverage** (`1974 / (1974 + 561)`). The Maven gate is configured at 70% (`jacoco.minimum` in `pom.xml`), and the build log ends with `All coverage checks have been met` and `BUILD SUCCESS`. Checkstyle reports 0 violations, but the same log contains numerous `[WARN]` messages about indentation and missing Javadoc; describe this as a passing build with warnings, not a warning-free build. Keep the full log or the matching CI artifact with the submission evidence.
+A local `mvnw.cmd clean verify` completed successfully on 2026-12-18 at 16:26:45 (+02:00); its Surefire reports contain 325 tests across 67 suites, with 0 failures, 0 errors and 0 skipped tests. That local run's JaCoCo CSV totals are 1,974 covered lines and 561 missed lines, for **77.87% line coverage** (`1974 / (1974 + 561)`). Separately, GitHub Actions run [PayLink CI #424](https://github.com/AlaaKhalaf993/PayLink/actions/runs/50402159193), on `main` commit `510ba0e50b069542c885eb79cd463d57a2651690` (2026-12-18), independently confirms **327 tests, 0 failures, 0 errors and 0 skipped**, `BUILD SUCCESS`, 0 Checkstyle violations, and that all JaCoCo coverage checks were met. The CI log does not expose the exact percentage in its plain-text output; use the attached `coverage-report` artifact for the precise CI percentage rather than assuming it is identical to the local 77.87%. The Maven gate is configured at 70% (`jacoco.minimum` in `pom.xml`). Checkstyle reports 0 violations, but the log contains warnings about missing Javadoc; describe this as a passing build with warnings, not a warning-free build. The CI run also uploaded `test-reports` and `coverage-report` artifacts.
 
-The README is now stale: it still describes roughly 65% coverage and a 0.60 gate, while this run reports 77.87% and `pom.xml` sets 0.70. Update the README to the measured result so the repository has one consistent figure. The earlier Maven-cache lock issue is resolved for this successful run.
+The README's dated local coverage statement and 70% configured gate are retained as separate evidence; later CI summaries are cited independently and are not treated as identical percentage measurements. The earlier Maven-cache lock issue is resolved for this successful run.
 
 ### Hard cases
 
 | HC   | Case                               | How tested                                                                                                                                          | Status/result                                                                 |
 | ---- | ---------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
 | HC-1 | Duplicate payment request          | `PaymentServiceTest.sameRequestTwiceMakesOnePayment`                                                                                                | PASS                                                                          |
-| HC-2 | ElectroCo answers after 12 seconds | `PaymentServiceTest.timeoutLeavesTheMoneyHeld`; simulated timeout, not a real 12-second ElectroCo call                                              | PARTIAL — UNKNOWN and held money are verified; real-delay integration is TODO |
+| HC-2 | ElectroCo answers after 12 seconds | `PaymentUnknownWithRealDelayTest.aBillerAnsweringAfterTwelveSecondsLeavesTheMoneyHeld` — real `ElectroCoAdapter` call to a local HTTP server that responds after 12 seconds; production timeout is 10 seconds | PASS — payment becomes `UNKNOWN`; hold remains; neither release nor capture occurs |
 | HC-3 | AquaCo refuses                     | `AquaCoAdapterTest.errorCodeMeansRefused`                                                                                                           | PASS                                                                          |
 | HC-4 | Two simultaneous wallet payments   | `WalletPortConcurrencyTest.twoSimultaneousHoldsCannotSpendTheSameBalanceTwice`                                                                      | PASS                                                                          |
 | HC-5 | SMS provider unavailable           | `NotificationDispatcherTest.marksNotificationUndeliveredAfterThreeRetriesWhenProviderIsDown`                                                        | PASS                                                                          |
@@ -93,16 +106,22 @@ The README is now stale: it still describes roughly 65% coverage and a 0.60 gate
 
 `docs/performance.md` defines NFR-02 as 100 payments/second for 60 seconds, about 6,000 payments. The seed creates 200 verified accounts with 500 EGP wallets, and the Java 21 virtual-thread generator reports outcome count, throughput and p50/p95/p99 latency. It passes only if at least 95% reach COMPLETED and achieved throughput is at least 95% of target.
 
-| Metric            | Target           | Measured                                |
-| ----------------- | ---------------- | --------------------------------------- |
-| Payments sent     | 6,000            | [TODO: paste workflow/generator output] |
-| Reached COMPLETED | >= 5,700         | [TODO: paste workflow/generator output] |
-| Throughput        | >= 95 payments/s | [TODO: paste workflow/generator output] |
-| p50 latency       | Not specified    | [TODO: paste workflow/generator output] |
-| p95 latency       | Not specified    | [TODO: paste workflow/generator output] |
-| p99 latency       | Not specified    | [TODO: paste workflow/generator output] |
+| Run | Configuration / validity | Outcomes | Throughput | p50 / p95 / p99 |
+| --- | --- | --- | --- | --- |
+| Baseline [#503897](https://github.com/AlaaKhalaf993/PayLink/actions/runs/50389731473) | Pool 10; original fixture | 6,000 HTTP timeouts; 0 COMPLETED | 16.4/s | 29,999 / 30,000 / 30,000 ms |
+| Pool-size experiment [#504101](https://github.com/AlaaKhalaf993/PayLink/actions/runs/50410181767) | Pool 30; fixture still invalid and burst-grouped | 573 HTTP 500 `NO_STATUS`; 5,427 `HttpTimeoutException`; 0 COMPLETED | 16.5/s | 29,999 / 30,000 / 30,001 ms |
 
-The load test is on demand through `.github/workflows/load.yml`; it is not a pull-request gate.
+**Recorded baseline:** [NFR-02 GitHub Actions run 50389731473](https://github.com/AlaaKhalaf993/PayLink/actions/runs/50389731473), executed against `main` commit `1175a3a44d60687264527affc91d1dd0ce2c057b` on 2026-12-18. PostgreSQL, all three mock billers, application startup and the 200-account seed succeeded. The load generator reported `ERROR HttpTimeoutException 6000`, elapsed time 364.98 s, and failed NFR-02.
+
+**Pool-size experiment:** [run 50410181767](https://github.com/AlaaKhalaf993/PayLink/actions/runs/50410181767), on commit `280cc2c04fb784100423973eee5ca046cfc5719c`, also failed. Its uploaded log reports 6,000 attempts, 573 `500 NO_STATUS`, 5,427 `HttpTimeoutException`, elapsed 362.54 s, 16.5 payments/s, p50 29,999 ms, p95 30,000 ms and p99 30,001 ms. Hikari reached `total=30, active=30, idle=0, waiting=200`; acquisition timed out after 10 seconds. Leak detection triggered after 20 seconds. Startup also logged that `spring.jpa.open-in-view` was enabled by default. The leak stack originates at the JPA transaction opened for `JdbcPaymentRepository.save`; the payment flow then performs synchronous biller HTTP work. This makes request-scoped EntityManager/connection retention the primary hypothesis, but only the corrected rerun can validate it.
+
+**Test-fixture defects found in run #2:** the generator sent `billerAccountRef=meter-load`, which the ElectroCo mock does not recognize (it supports `M-1` and `M-2`), and grouped 30 consecutive requests onto each wallet instead of spreading them across the 200 accounts. These defects can cause `UNKNOWN` outcomes and artificial wallet-lock bursts, so run #2 is diagnostic evidence, not a valid acceptance run.
+
+**Corrective performance change:** PR #101 (`fix/load-test-db-pool`) was merged into `main` as commit `8475dfa7` on 2026-12-19. It disables Open EntityManager in View, disables SQL logging by default, uses valid meter `M-1`, and distributes requests round-robin across the 200 seeded wallets. A fresh NFR-02 measurement against merged `main` commit `8475dfa7` is still required; ordinary CI success is not a load-test pass.
+
+**Latest Docker/CI verification on the final-report branch:** commit `143cc597` changed the Docker build stage to use the Maven executable already present in `maven:3.9-eclipse-temurin-21`, avoiding a second Maven Wrapper distribution download inside Docker. PayLink CI push run [#490](https://github.com/AlaaKhalaf993/PayLink/actions/runs/50473191389) and PR run [#491](https://github.com/AlaaKhalaf993/PayLink/actions/runs/50473194775) both completed successfully: build-and-test, Docker image build and full Compose smoke test all passed. The PR CI log records 328 tests, 0 failures, 0 errors and 0 skipped; 0 Checkstyle violations; JaCoCo gate passed; `BUILD SUCCESS`. End-to-end payment run [#123](https://github.com/AlaaKhalaf993/PayLink/actions/runs/50473194782) also passed, including inquiry, payment and ledger verification. Deployment was skipped, so these runs do not prove deployment/rollback or NFR-02 acceptance.
+
+**Conclusion:** NFR-02 remains **not met**. Neither pool-size experiment passed; do not claim otherwise.
 
 ## 5. Change Request — ElectroCo v2
 
@@ -124,7 +143,7 @@ git diff --stat <base-branch>...<change-branch>
 git diff --name-only <base-branch>...<change-branch>
 ```
 
-[TODO: paste the diff-stat for the final ElectroCo v2 feature branch or tag submitted for grading.]
+The submitted ElectroCo v2 change is represented by the merged implementation commit `05bfa029` (PR #33). The three-file diff-stat above is the recorded change evidence; the PR and commit history are linked in `docs/team-contribution-audit.md`.
 
 ## 6. CI/CD Pipeline, Local Deployment and Cloud Comparison
 
@@ -178,7 +197,7 @@ The prompt log is `docs/prompt-log.md`. It contains 31 numbered entries and a la
 | Deferred                            |     1 |
 | Sent / Incomplete / malformed-other |     2 |
 
-Therefore, the repository documents at least **42 accepted**, **53 fixed/corrected**, and **1 explicitly rejected** prompt verdict rows. “Applied” and “Wrong” have ambiguous categories and are not relabeled; [TODO: reconcile these 25 additional dated rows into the final accepted-as-is / modified-corrected / rejected taxonomy].
+These are literal labels recorded in the prompt log, not a forced quality score: 42 Accepted, 53 Fixed, 1 Rejected, 3 Wrong, 21 Applied, 1 Deferred and 2 Sent/Incomplete/malformed-other. The log preserves the original wording because “Applied” does not say whether the answer was accepted unchanged, and “Wrong” describes an answer rather than the final disposition. The report therefore does not silently reclassify those 25 rows.
 
 Concrete corrected/rejected examples:
 
@@ -199,14 +218,16 @@ Lessons:
 
 ## Final submission checklist
 
-- [ ] [TODO: verify and replace the inconsistent official role matrix with one signed team table.]
-- [x] Reran `mvnw.cmd clean verify`: 325 tests, 0 failures/errors/skips; 77.87% line coverage; 70% gate passed (2026-12-18 16:26:45 +02:00).
-- [ ] [TODO: run HC-2 against an actual 12-second ElectroCo delay and document the result.]
-- [ ] [TODO: run the on-demand 100/s load workflow for 60 seconds and paste all metrics.]
-- [ ] [TODO: attach the final RabbitMQ broker smoke/e2e evidence.]
-- [ ] [TODO: paste the submitted branch/tag `git diff --stat <base>...<change>` output.]
-- [ ] [TODO: reconcile the prompt-log taxonomy for all dated entries.]
-- [ ] Screenshot: successful CI `main` deployment or self-hosted runner result.
+- [x] Official role matrix: names, student IDs and roles verified against the team's confirmed list (four members).
+- [x] Local `mvnw.cmd clean verify`: 325 tests, 0 failures/errors/skips; 77.87% line coverage; 70% gate passed (2026-12-18 16:26:45 +02:00).
+- [x] GitHub Actions `main` CI: 327 tests, 0 failures/errors/skips; JaCoCo gate passed; Checkstyle 0 violations; image build and smoke-test passed (run #424).
+- [x] HC-2 real-delay test: `PaymentUnknownWithRealDelayTest` passed in CI run #430; test duration 12.16 seconds; the 10-second biller timeout leaves payment `UNKNOWN` and preserves the wallet hold.
+- [x] Ran two on-demand NFR-02 experiments (#503897 and #504101); both failed. Run #504101 on pool size 30 recorded 573 HTTP 500 responses, 5,427 timeouts, 16.5 payments/s, Hikari 30/30 active and 200 waiting, plus leak-detection warnings. The corrective code was merged as `8475dfa7`; a fresh manual NFR-02 run against that main commit is still required.
+- [x] RabbitMQ business-effect evidence: CI run #435 on PR #99 completed a payment as COMPLETED, persisted one notification row and logged the SMS sender handling the event.
+- [x] ElectroCo v2 diff-stat recorded above for implementation commit `05bfa029` (PR #33).
+- [x] Prompt-log labels are counted literally and ambiguous labels are explicitly left unclassified rather than guessed.
+- [x] CI evidence: [PayLink CI run #435](https://github.com/AlaaKhalaf993/PayLink/actions/runs/50410919066) on PR #99 — 328 tests, 0 failures/errors/skips, Checkstyle 0 violations, JaCoCo gate passed, Docker image build passed, and the strengthened RabbitMQ smoke test passed; deployment was skipped. The smoke log confirms a `COMPLETED` payment, 1 persisted notification row, and SMS sender handling. Test and coverage artifacts were uploaded.
+- [x] Latest Dockerfile verification on this report branch: [CI push #490](https://github.com/AlaaKhalaf993/PayLink/actions/runs/50473191389) and [CI PR #491](https://github.com/AlaaKhalaf993/PayLink/actions/runs/50473194775) passed build/test, Docker image build and Compose smoke test; PR run recorded 328 tests with no failures/errors/skips, 0 Checkstyle violations and JaCoCo gate passed. [End-to-end payment #123](https://github.com/AlaaKhalaf993/PayLink/actions/runs/50473194782) passed inquiry, payment and ledger verification. Deployment remained skipped.
 - [ ] Screenshot: `/actuator/health`, Swagger UI or API payment response.
 - [ ] Screenshot: Docker Compose stack with PostgreSQL and RabbitMQ running.
 - [ ] Screenshot: JaCoCo summary and Maven verify success.

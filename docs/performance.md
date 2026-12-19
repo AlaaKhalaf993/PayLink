@@ -5,9 +5,12 @@ NFR-02 asks for 100 payments per second for one minute against the mock billers,
 
 ## What runs
 
-- `scripts/load/load-seed.sql` creates 200 verified customers, each with one wallet holding
-  500.00 EGP. Thirty payments of 12.50 fit inside both that balance and the 20000.00 daily limit
-  for a verified account, so no payment is refused for a reason the test is not measuring.
+- `scripts/load/load-seed.sql` creates 1200 verified customers, each with one wallet holding
+  500.00 EGP. Five payments of 12.50 per customer fit inside that balance, inside the 20000.00
+  daily limit, and inside the velocity rule, which blocks an account after five payments in
+  sixty seconds. The count is not decoration: with 200 customers the first run answered 1000
+  COMPLETED and 5000 REJECTED, because each customer hit the velocity block after its fifth
+  payment.
 - `scripts/load/PaymentLoadTest.java` is the load generator. It is one file with no dependencies,
   run directly by Java 21. It schedules the requests on a fixed clock, sends them from virtual
   threads, and reports the outcomes, the achieved throughput and the p50, p95 and p99 latency. It
@@ -38,17 +41,18 @@ Then:
 
 Optional arguments, in order: base URL, payments per second, seconds, number of accounts.
 
-    bash scripts/load/run-load-test.sh http://localhost:8081 100 60 200
+    bash scripts/load/run-load-test.sh http://localhost:8081 100 60 1200
 
 The generator can also be run on its own against any environment, without Docker:
 
-    java scripts/load/PaymentLoadTest.java http://localhost:8081 100 60 200
+    java scripts/load/PaymentLoadTest.java http://localhost:8081 100 60 1200
 
 ## What the numbers mean
 
 - Outcomes: every payment should answer `200 COMPLETED`. A `200 UNKNOWN` means the mock biller did
-  not answer inside the timeout, which is a real signal, not a test bug. A `422` means the wallet,
-  the service or the amount was refused.
+  not answer inside the timeout, which is a real signal, not a test bug. A `200 REJECTED` means the
+  payment was refused before it reached the biller: the wallet, the limits, the velocity rule or
+  the amount. A run with many REJECTED is a run that measured the refusal path, not the payment.
 - Throughput: the target is 100 payments per second. Below that, the generator could not keep its
   own schedule, and the report says so instead of rounding up.
 - Latency: the time from sending the request to reading the answer, in milliseconds, for the whole
@@ -63,6 +67,10 @@ The generator can also be run on its own against any environment, without Docker
 | Corrective code, PR #101 | not measured | not measured | fresh NFR-02 run required | not measured | not measured |
 
 The first two rows are historical failed experiments, not acceptance results. Run #504101 took 362.54 seconds and reported Hikari at 30 active connections with 200 waiting; the fixture also used an invalid ElectroCo meter and burst-grouped requests. PR #101 (merged into main as `8475dfa7`) corrects the meter to M-1, distributes requests round-robin over 200 wallets, disables Open EntityManager in View and disables SQL logging by default. Its CI verification passed on retry (attempt 2) on 2026-12-19, but that is not a performance measurement. A fresh manual NFR-02 run against merged main commit `8475dfa7` is still required. NFR-02 remains **NOT MET** until that run reaches the stated threshold.
+
+The first attempt is worth keeping in the record: with 200 customers it answered 1000 COMPLETED
+and 5000 REJECTED at a correct 100 payments per second, and the run failed on the outcome count,
+not on the throughput.
 
 ## Why the load test seeds its own customers
 

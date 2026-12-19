@@ -93,8 +93,9 @@ On every push: build, lint (Checkstyle with `google_checks.xml`), all tests, cov
 image build, and an end-to-end job that starts Postgres, the three mock billers and the app, seeds
 demo data, posts one payment and checks the answer.
 
-On main: `scripts/deploy.sh` runs on the team laptop through a self-hosted runner, waits for
-`/actuator/health`, and rolls back automatically if the app does not become healthy.
+On main: the deploy job is configured to use a self-hosted runner only when
+`vars.DEPLOY_ENABLED == 'true'`. The repository contains health-check and rollback scripts;
+a skipped job does not prove that a deployment or rollback ran successfully.
 
 ## Roll back
 
@@ -122,7 +123,8 @@ Every deploy saves the running image as `paylink-app:previous`. To go back:
 - `docs/design/`: architecture, ADRs, glossary, stack decision, PlantUML sources and images.
 - `docs/patterns/`: the six pattern notes.
 - `docs/api.md`: the endpoint reference.
-- `docs/prompt-log.md`: every AI prompt, including the answers that were wrong and what changed.
+- `docs/prompt-log.md`: AI prompts, including incorrect answers and corrections.
+- `docs/team-contribution-audit.md`: final agreed roles cross-checked against representative GitHub commits and PRs.
 - `docs/CONTRIBUTING.md`: the branch, PR and review rules.
 
 ## Team

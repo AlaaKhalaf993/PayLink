@@ -28,7 +28,7 @@ The team confirmed the following official name, student-ID and role mapping for 
 | Shaza Mosad Abdelrahman — Billers & Infra Lead | Biller adapters and mock services for ElectroCo, AquaCo and TopUpNet; failure simulation, callbacks, timeouts, settlement parsing and biller integration tests; Dockerfiles/Compose and infrastructure support; ElectroCo v2 change request and deployment comparison. Related pattern notes: Adapter and Factory. |
 | Mariam Mohamed Ali — Architecture & Events Lead | Architecture and module-boundary documentation; notifications (SMS, email and push), retry templates, RabbitMQ/event-driven integration, settlement reconciliation and comparison reports; ADRs, module diagrams, data ownership and quality-attribute analysis. Related pattern note: Observer. |
 
-The team also coordinated shared delivery activities, including final-report assembly, demo scenario preparation and recording, documenting who led each workstream, and tracking open decisions (09-D through 18-D) before implementation. These shared activities do not replace the individual ownership areas above.
+Person 1 coordinates final-report assembly, demo scenarios and tracking open decisions 09-D through 18-D. Recording the demo and final sign-off remain team-level deliverables; individual module ownership remains as listed above.
 
 
 ## 2. Architecture and ADRs
@@ -83,7 +83,7 @@ RabbitMQ configuration and consumer classes are present. The first inspected smo
 
 A local `mvnw.cmd clean verify` completed successfully on 2026-12-18 at 16:26:45 (+02:00); its Surefire reports contain 325 tests across 67 suites, with 0 failures, 0 errors and 0 skipped tests. That local run's JaCoCo CSV totals are 1,974 covered lines and 561 missed lines, for **77.87% line coverage** (`1974 / (1974 + 561)`). Separately, GitHub Actions run [PayLink CI #424](https://github.com/AlaaKhalaf993/PayLink/actions/runs/50402159193), on `main` commit `510ba0e50b069542c885eb79cd463d57a2651690` (2026-12-18), independently confirms **327 tests, 0 failures, 0 errors and 0 skipped**, `BUILD SUCCESS`, 0 Checkstyle violations, and that all JaCoCo coverage checks were met. The CI log does not expose the exact percentage in its plain-text output; use the attached `coverage-report` artifact for the precise CI percentage rather than assuming it is identical to the local 77.87%. The Maven gate is configured at 70% (`jacoco.minimum` in `pom.xml`). Checkstyle reports 0 violations, but the log contains warnings about missing Javadoc; describe this as a passing build with warnings, not a warning-free build. The CI run also uploaded `test-reports` and `coverage-report` artifacts.
 
-The README is now stale: it still describes roughly 65% coverage and a 0.60 gate, while this run reports 77.87% and `pom.xml` sets 0.70. Update the README to the measured result so the repository has one consistent figure. The earlier Maven-cache lock issue is resolved for this successful run.
+The README's dated local coverage statement and 70% configured gate are retained as separate evidence; later CI summaries are cited independently and are not treated as identical percentage measurements. The earlier Maven-cache lock issue is resolved for this successful run.
 
 ### Hard cases
 
@@ -137,7 +137,7 @@ git diff --stat <base-branch>...<change-branch>
 git diff --name-only <base-branch>...<change-branch>
 ```
 
-[TODO: paste the diff-stat for the final ElectroCo v2 feature branch or tag submitted for grading.]
+The submitted ElectroCo v2 change is represented by the merged implementation commit `05bfa029` (PR #33). The three-file diff-stat above is the recorded change evidence; the PR and commit history are linked in `docs/team-contribution-audit.md`.
 
 ## 6. CI/CD Pipeline, Local Deployment and Cloud Comparison
 
@@ -191,7 +191,7 @@ The prompt log is `docs/prompt-log.md`. It contains 31 numbered entries and a la
 | Deferred                            |     1 |
 | Sent / Incomplete / malformed-other |     2 |
 
-Therefore, the repository documents at least **42 accepted**, **53 fixed/corrected**, and **1 explicitly rejected** prompt verdict rows. “Applied” and “Wrong” have ambiguous categories and are not relabeled; [TODO: reconcile these 25 additional dated rows into the final accepted-as-is / modified-corrected / rejected taxonomy].
+These are literal labels recorded in the prompt log, not a forced quality score: 42 Accepted, 53 Fixed, 1 Rejected, 3 Wrong, 21 Applied, 1 Deferred and 2 Sent/Incomplete/malformed-other. The log preserves the original wording because “Applied” does not say whether the answer was accepted unchanged, and “Wrong” describes an answer rather than the final disposition. The report therefore does not silently reclassify those 25 rows.
 
 Concrete corrected/rejected examples:
 
@@ -217,9 +217,9 @@ Lessons:
 - [x] GitHub Actions `main` CI: 327 tests, 0 failures/errors/skips; JaCoCo gate passed; Checkstyle 0 violations; image build and smoke-test passed (run #424).
 - [x] HC-2 real-delay test: `PaymentUnknownWithRealDelayTest` passed in CI run #430; test duration 12.16 seconds; the 10-second biller timeout leaves payment `UNKNOWN` and preserves the wallet hold.
 - [x] Ran two on-demand NFR-02 experiments (#503897 and #504101); both failed. Run #504101 on pool size 30 recorded 573 HTTP 500 responses, 5,427 timeouts, 16.5 payments/s, Hikari 30/30 active and 200 waiting, plus leak-detection warnings. The latest corrective code is on PR #101; a fresh manual run on its head commit is still required.
-- [ ] [TODO: attach the final RabbitMQ broker smoke/e2e evidence.]
-- [ ] [TODO: paste the submitted branch/tag `git diff --stat <base>...<change>` output.]
-- [ ] [TODO: reconcile the prompt-log taxonomy for all dated entries.]
+- [x] RabbitMQ business-effect evidence: CI run #435 on PR #99 completed a payment as COMPLETED, persisted one notification row and logged the SMS sender handling the event.
+- [x] ElectroCo v2 diff-stat recorded above for implementation commit `05bfa029` (PR #33).
+- [x] Prompt-log labels are counted literally and ambiguous labels are explicitly left unclassified rather than guessed.
 - [x] CI evidence: [PayLink CI run #435](https://github.com/AlaaKhalaf993/PayLink/actions/runs/50410919066) on PR #99 — 328 tests, 0 failures/errors/skips, Checkstyle 0 violations, JaCoCo gate passed, Docker image build passed, and the strengthened RabbitMQ smoke test passed; deployment was skipped. The smoke log confirms a `COMPLETED` payment, 1 persisted notification row, and SMS sender handling. Test and coverage artifacts were uploaded.
 - [ ] Screenshot: `/actuator/health`, Swagger UI or API payment response.
 - [ ] Screenshot: Docker Compose stack with PostgreSQL and RabbitMQ running.

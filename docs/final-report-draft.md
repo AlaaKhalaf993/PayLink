@@ -246,3 +246,7 @@ Lessons:
 - [ ] Screenshot evidence: JaCoCo summary and Maven `clean verify` success — capture from the final local revision before submission.
 - [ ] Screenshot evidence: final demo recording/flow — attach if required by the course brief.
 
+
+## Final local verification (2026-12-19)
+
+The final local `mvnw clean verify` run completed with **BUILD SUCCESS** in 1 minute 25 seconds. Maven reported **328 tests run, 0 failures, 0 errors and 0 skipped**. Checkstyle reported **0 violations**. JaCoCo analyzed 217 classes for the report and 206 classes for the configured check; **all coverage checks were met**. The exact percentage breakdown should be taken from `target/site/jacoco/index.html` and attached separately if required.

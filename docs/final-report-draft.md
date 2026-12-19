@@ -30,6 +30,10 @@ The team confirmed the following official name, student-ID and role mapping for 
 
 Person 1 coordinates final-report assembly, demo scenarios and tracking open decisions 09-D through 18-D. Recording the demo and final sign-off remain team-level deliverables; individual module ownership remains as listed above.
 
+### Final demo recording
+
+The team will upload the final demo recording to the shared [PayLink Demo Google Drive folder](https://drive.google.com/drive/folders/1qSJE81PbA4iqpZ9Pe1HpS_1b3hZx69e0?usp=sharing). The folder is currently empty/reserved; the recording is pending and is not claimed as completed evidence.
+
 
 ## 2. Architecture and ADRs
 

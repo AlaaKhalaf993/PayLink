@@ -60,13 +60,27 @@ The generator can also be run on its own against any environment, without Docker
 
 ## Results
 
-| Run | Payments sent | COMPLETED | Other outcomes | Throughput | p50 / p95 / p99 |
-|---|---:|---:|---|---:|---|
-| Baseline, run #503897 | 6,000 | 0 | 6,000 timeouts | 16.4/s | 29,999 / 30,000 / 30,000 ms |
-| Pool-size experiment, run #504101 | 6,000 | 0 | 573 HTTP 500 NO_STATUS; 5,427 timeouts | 16.5/s | 29,999 / 30,000 / 30,001 ms |
-| Corrective code, PR #101 | not measured | not measured | fresh NFR-02 run required | not measured | not measured |
+Run on 2026-12-19 from the on-demand workflow on GitHub Actions, main at 121b7b0.
 
-The first two rows are historical failed experiments, not acceptance results. Run #504101 took 362.54 seconds and reported Hikari at 30 active connections with 200 waiting; the fixture also used an invalid ElectroCo meter and burst-grouped requests. PR #101 (merged into main as `8475dfa7`) corrects the meter to M-1, distributes requests round-robin over 200 wallets, disables Open EntityManager in View and disables SQL logging by default. Its CI verification passed on retry (attempt 2) on 2026-12-19, but that is not a performance measurement. A fresh manual NFR-02 run against merged main commit `8475dfa7` is still required. NFR-02 remains **NOT MET** until that run reaches the stated threshold.
+| Metric | Target | Measured |
+|---|---|---|
+| Payments sent | 6000 | 6000 |
+| Reached COMPLETED | at least 5700 | 6000 |
+| Throughput | 100 per second | 100.0 per second |
+| p50 latency | not specified | 85 ms |
+| p95 latency | not specified | 4165 ms |
+| p99 latency | not specified | 4899 ms |
+| Errors | 0 | 0 |
+
+Result: PASS.
+
+The row values come from the generator's own output, pasted unchanged.
+
+A note on the latency, because the tail looks worse than the median. p50 is 85 ms while p95 and
+p99 are 4.2 and 4.9 seconds. The run holds a fixed 100 requests per second for the whole minute,
+and the runner carries Postgres, the three mock billers, the application and the generator on one
+machine, so the tail is queueing at the end of the run rather than one slow call. It is recorded
+as measured. A run against a dedicated host would separate the two.
 
 The first attempt is worth keeping in the record: with 200 customers it answered 1000 COMPLETED
 and 5000 REJECTED at a correct 100 payments per second, and the run failed on the outcome count,

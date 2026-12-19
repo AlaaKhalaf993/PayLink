@@ -127,9 +127,11 @@ Every deploy saves the running image as `paylink-app:previous`. To go back:
 
 ## Team
 
-| Person | Role | Owns |
+| Person | Official role | Primary responsibility |
 |---|---|---|
-| 1 | Requirements and product | requirements, fees, fraud |
-| 2 | Architecture | stack decision, glossary, architecture, diagrams, prompt log |
-| 3 | Quality and DevOps | repository, Docker, CI, billers, the non-functional requirements |
-| 4 | Data and integration | catalog, notifications, ER diagram, reconciliation report, final PDF |
+| 1 — Alaa Khalaf AbdElmotamed | Wallet & Product Lead | accounts/wallet, ledger, holds, top-ups, fees, promotions, commission, fraud, catalog, audit, requirements and product/demo scenarios |
+| 2 — Abdelrahman Ahmed Ashry | Payments & Quality / DevOps Lead | payment state machine/orchestration, idempotency, UNKNOWN/retries/refunds, CI, coverage, Docker image pipeline, deployment/rollback, performance testing and API/README rules |
+| 3 — Shaza Mosad Abdelrahman | Billers & Infra Lead | ElectroCo/AquaCo/TopUpNet adapters and mocks, callbacks, timeouts, settlement parsing, Docker/Compose infrastructure, biller hard cases and deployment comparison |
+| 4 — Mariam Mohamed Ali | Architecture & Events Lead | architecture/ADRs/module boundaries, notifications, RabbitMQ/event consumers, reconciliation and settlement difference reports, diagrams and data ownership |
+
+The official roles above are the team's final agreed distribution. For the evidence-backed history of who authored the implementation commits and PRs, see [docs/team-contribution-audit.md](docs/team-contribution-audit.md). GitHub merge commits are not treated as the original implementation author.

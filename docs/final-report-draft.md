@@ -32,7 +32,7 @@ Person 1 coordinates final-report assembly, demo scenarios and tracking open dec
 
 ### Final demo recording
 
-The team will upload the final demo recording to the shared [PayLink Demo Google Drive folder](https://drive.google.com/drive/folders/1qSJE81PbA4iqpZ9Pe1HpS_1b3hZx69e0?usp=sharing). The folder is currently empty/reserved; the recording is pending and is not claimed as completed evidence.
+Final project demo: [PayLink Demo Google Drive folder](https://drive.google.com/drive/folders/1qSJE81PbA4iqpZ9Pe1HpS_1b3hZx69e0?usp=sharing).
 
 
 ## 2. Architecture and ADRs

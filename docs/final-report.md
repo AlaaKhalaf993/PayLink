@@ -93,6 +93,17 @@ The final local `mvnw.cmd clean verify` run completed successfully on 2026-12-19
 
 The local Maven verification result is recorded above. The CI verification evidence is also linked in the checklist below; CI artifacts should be used for independent reproduction.
 
+**Maven test execution evidence:**
+
+![Automated test results](evidence/maven-tests-results.jpeg)
+
+![Maven verify BUILD SUCCESS](evidence/maven-verify-success.jpeg)
+
+JaCoCo's original screenshot is also included alongside the derived summary graphic:
+
+![JaCoCo coverage screenshot](evidence/jacoco-coverage.jpeg)
+
+
 ### Hard cases
 
 | HC   | Case                               | How tested                                                                                                                                          | Status/result                                                                 |
@@ -138,6 +149,28 @@ NFR-02 requires 100 payments/second for 60 seconds (6,000 payment requests), wit
 The first fixture run failed the completion-rate condition because 200 accounts each reached the velocity rule after five payments. PR #102 increased the seeded test population to 1,200 accounts without weakening the production fraud/velocity rules. The corrected run then completed all 6,000 payments. The initial timeout experiments remain historical diagnostic evidence and are not the final acceptance result.
 
 The measured NFR-02 result is documented in [performance.md](performance.md), and the on-demand workflow and run history are available from [GitHub Actions](https://github.com/AlaaKhalaf993/PayLink/actions/workflows/load.yml).
+
+### NFR-02 workflow screenshot
+
+![NFR-02 load test](evidence/actions-load-test.jpeg)
+
+### Deployment and API evidence
+
+The following screenshots document the running Docker Compose environment, application health and available API surface.
+
+![Actuator health](evidence/actuator-health.jpeg)
+
+![Docker Compose services](evidence/docker-compose-ps.jpeg)
+
+![Docker Desktop containers](evidence/docker-desktop.jpeg)
+
+![Swagger UI](evidence/swagger-api.jpeg)
+
+The repository also includes the payment request screenshot:
+
+![Payment request](evidence/swagger-payment-request.jpeg)
+
+**Successful payment verification:** the evidence folder does not contain a swagger-payment-success.jpeg file, so no broken image reference is added. The successful end-to-end payment and ledger verification are instead documented in the linked passing workflow run in the final checklist.
 
 ## 5. Change Request — ElectroCo v2
 

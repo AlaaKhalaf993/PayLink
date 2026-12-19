@@ -113,7 +113,7 @@ The README's dated local coverage statement and 70% configured gate are retained
 
 **Test-fixture defects found in run #2:** the generator sent `billerAccountRef=meter-load`, which the ElectroCo mock does not recognize (it supports `M-1` and `M-2`), and grouped 30 consecutive requests onto each wallet instead of spreading them across the 200 accounts. These defects can cause `UNKNOWN` outcomes and artificial wallet-lock bursts, so run #2 is diagnostic evidence, not a valid acceptance run.
 
-**Current corrective branch:** `fix/load-test-db-pool`, head `5d2b65a0eb1e2ac6a28e2fc70e0ed9c36c7c6505` (PR #101), disables Open EntityManager in View, disables SQL logging by default, uses valid meter `M-1`, and distributes requests round-robin across the 200 seeded wallets. PayLink CI run #441 completed successfully on retry (attempt 2) on 2026-12-19, including build/test, image build and smoke test. A new manual NFR-02 measurement on this exact head is still required; the CI pass is not a load-test pass.
+**Corrective performance change:** PR #101 (`fix/load-test-db-pool`) was merged into `main` as commit `8475dfa7` on 2026-12-19. It disables Open EntityManager in View, disables SQL logging by default, uses valid meter `M-1`, and distributes requests round-robin across the 200 seeded wallets. PayLink CI run #441 completed successfully on retry (attempt 2), including build/test, image build and smoke test. A new manual NFR-02 measurement against merged `main` commit `8475dfa7` is still required; the CI pass is not a load-test pass.
 
 **Conclusion:** NFR-02 remains **not met**. Neither pool-size experiment passed; do not claim otherwise.
 

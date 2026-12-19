@@ -93,8 +93,9 @@ On every push: build, lint (Checkstyle with `google_checks.xml`), all tests, cov
 image build, and an end-to-end job that starts Postgres, the three mock billers and the app, seeds
 demo data, posts one payment and checks the answer.
 
-On main: `scripts/deploy.sh` runs on the team laptop through a self-hosted runner, waits for
-`/actuator/health`, and rolls back automatically if the app does not become healthy.
+On main: the deploy job is configured to use a self-hosted runner only when
+`vars.DEPLOY_ENABLED == 'true'`. The repository contains health-check and rollback scripts;
+a skipped job does not prove that a deployment or rollback ran successfully.
 
 ## Roll back
 
@@ -122,14 +123,17 @@ Every deploy saves the running image as `paylink-app:previous`. To go back:
 - `docs/design/`: architecture, ADRs, glossary, stack decision, PlantUML sources and images.
 - `docs/patterns/`: the six pattern notes.
 - `docs/api.md`: the endpoint reference.
-- `docs/prompt-log.md`: every AI prompt, including the answers that were wrong and what changed.
+- `docs/prompt-log.md`: AI prompts, including incorrect answers and corrections.
+- `docs/team-contribution-audit.md`: final agreed roles cross-checked against representative GitHub commits and PRs.
 - `docs/CONTRIBUTING.md`: the branch, PR and review rules.
 
 ## Team
 
-| Person | Role | Owns |
+| Person | Official role | Primary responsibility |
 |---|---|---|
-| 1 | Requirements and product | requirements, fees, fraud |
-| 2 | Architecture | stack decision, glossary, architecture, diagrams, prompt log |
-| 3 | Quality and DevOps | repository, Docker, CI, billers, the non-functional requirements |
-| 4 | Data and integration | catalog, notifications, ER diagram, reconciliation report, final PDF |
+| 1 — Alaa Khalaf AbdElmotamed | Wallet & Product Lead | accounts/wallet, ledger, holds, top-ups, fees, promotions, commission, fraud, catalog, audit, requirements and product/demo scenarios |
+| 2 — Abdelrahman Ahmed Ashry | Payments & Quality / DevOps Lead | payment state machine/orchestration, idempotency, UNKNOWN/retries/refunds, CI, coverage, Docker image pipeline, deployment/rollback, performance testing and API/README rules |
+| 3 — Shaza Mosad Abdelrahman | Billers & Infra Lead | ElectroCo/AquaCo/TopUpNet adapters and mocks, callbacks, timeouts, settlement parsing, Docker/Compose infrastructure, biller hard cases and deployment comparison |
+| 4 — Mariam Mohamed Ali | Architecture & Events Lead | architecture/ADRs/module boundaries, notifications, RabbitMQ/event consumers, reconciliation and settlement difference reports, diagrams and data ownership |
+
+The official roles above are the team's final agreed distribution. For the evidence-backed history of who authored the implementation commits and PRs, see [docs/team-contribution-audit.md](docs/team-contribution-audit.md). GitHub merge commits are not treated as the original implementation author.

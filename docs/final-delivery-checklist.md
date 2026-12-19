@@ -1,72 +1,59 @@
 # PayLink Phase 2 — final delivery checklist
 
-**Snapshot reviewed:** 2026-12-18  
+**Snapshot reviewed:** 2026-12-19  
 **Repository:** `AlaaKhalaf993/PayLink`  
-**Purpose:** distinguish repository evidence from actions that still require a local runner, a measured result, or team confirmation. Do not mark a task complete from the presence of a file alone.
+**Role baseline:** final team distribution in `docs/final-report-draft.md`; commit attribution in `docs/team-contribution-audit.md`.
 
-## Verified from GitHub and local evidence supplied by the team
+This checklist separates repository/CI evidence from performance acceptance and actions that require the team's local environment or approval.
 
-- [x] Six documented patterns are present in `docs/patterns/`, exceeding the five-pattern requirement.
-- [x] Biller pattern note was reported merged in PR #86; verify the note in the current tree before submission.
-- [x] TDD evidence for AquaCo, ElectroCo and TopUpNet was reported merged in PR #88. The evidence includes Red/Green/Refactor commit references; retain the commit links in the report.
-- [x] Local `mvnw.cmd clean verify` completed successfully on 2026-12-18. The supplied report records 325 tests / 67 suites, zero failures/errors/skips, 77.87% line coverage, and a configured 70% JaCoCo minimum.
-- [x] GitHub Actions run 394 on commit `638185e6`: build-and-test, Docker image build and full Compose smoke test succeeded. The conditional deploy job was skipped.
-- [x] GitHub Actions end-to-end payment run 82 on commit `638185e6` succeeded.
-- [x] RabbitMQ on the local stack responded to diagnostics; payment/settlement/dead-letter exchanges existed; three primary queues each had one consumer and zero ready/unacknowledged messages at the inspection time.
-- [x] Docker Compose local stack was reported running with the app and PostgreSQL healthy and the three mock billers plus RabbitMQ running.
+## Verified repository and CI evidence
 
-## Still requires evidence or manual action
+- [x] Six documented patterns exist in `docs/patterns/`: State, Strategy, Chain of Responsibility, Adapter/Factory, Observer and Command.
+- [x] Biller adapter TDD evidence is merged (PR #88); the ElectroCo 12-second payment/hold hard case is merged (PRs #95–#98).
+- [x] HC-2 test proves that a real 12-second ElectroCo response exceeds the production 10-second timeout, leaves the payment UNKNOWN and preserves the hold.
+- [x] RabbitMQ business-effect smoke test passed on PR #99: CI run #435 asserted a COMPLETED payment and one persisted notification, with the SMS sender handling the event. This is stronger evidence than queue existence alone.
+- [x] PR #100 report branch CI #447 passed; end-to-end payment run #107 passed. PR #100 is still open/draft at this snapshot.
+- [x] PR #101 corrective performance branch CI run #441 passed on retry/attempt 2 on 2026-12-19. The run validates build/tests/image/smoke, not the NFR-02 load target. PR #101 is still open/draft at this snapshot.
+- [x] Historical local verification recorded 325 tests / 67 suites, 0 failures/errors/skips and 77.87% line coverage; configured JaCoCo minimum is 70%. The newer CI evidence on PR #99 recorded 328 tests, 0 failures/errors/skips, Checkstyle 0 violations and JaCoCo gate passed. Use the exact workflow artifact for any final percentage claim.
 
-### 1. ElectroCo HC-2 full payment/hold test
-- [ ] Review and merge PR #90 only after the latest CI checks are complete and successful.
-- [ ] The 12-second mock-delay adapter test proves a real 10-second timeout returns UNKNOWN.
-- [ ] Add/run an integration-level payment test proving the wallet hold remains in place and available balance is not restored after UNKNOWN.
-- [ ] Save the test output and link the commit/PR in the report.
+## Still open — required before final submission
 
-### 2. RabbitMQ event delivery
-- [ ] Run a payment using the documented demo seed and API request in `docs/api.md`.
-- [ ] Capture application logs showing event publication and consumer logs showing Fees and Notifications handling.
-- [ ] Check queues and DLQs after the payment; record message counts and consumer outcome.
-- [ ] Do not claim end-to-end event processing based only on exchange/queue existence.
+### 1. NFR-02 performance acceptance
+- [ ] Run `.github/workflows/load.yml` against the exact corrected PR #101 head: 100 payments/sec for 60 seconds, 200 accounts.
+- [ ] Save the workflow URL and raw artifact; record sent/completed counts, throughput and p50/p95/p99 in `docs/performance.md`.
+- [ ] Do not mark NFR-02 PASS unless at least 5,700 of 6,000 payments complete and throughput meets the workflow's acceptance threshold.
 
-### 3. NFR-02 load test
-- [ ] Run GitHub Actions workflow `.github/workflows/load.yml` on `main` with 100 payments/sec, 60 seconds, 200 accounts.
-- [ ] Save the workflow run URL and artifact.
-- [ ] Copy the actual sent/completed counts, achieved throughput and p50/p95/p99 into `docs/performance.md` and the final report. Do not fill measured cells before a successful run.
+### 2. Deployment and rollback evidence
+- [ ] Confirm the team's self-hosted runner and deployment host are online.
+- [ ] Only then set `DEPLOY_ENABLED=true` and run the main deployment workflow.
+- [ ] Save health-check evidence and perform rollback only in a safe demo environment.
+- [ ] State clearly that image rollback does not reverse Flyway/database migrations. A skipped deploy job is not deployment evidence.
 
-### 4. Deployment and rollback
-- [ ] Confirm a self-hosted runner is online and configured for the repository.
-- [ ] Configure repository variable `DEPLOY_ENABLED=true` only when the runner and local deployment host are ready.
-- [ ] Run the main-branch deploy workflow and save evidence of the health check.
-- [ ] Test rollback deliberately in a safe demo environment and save the result. Do not test rollback against a production database.
-- [ ] Explain that image rollback does not reverse database migrations.
+### 3. Cloud cost estimate
+- [ ] Treat the AWS figures in `docs/deployment-comparison.md` as an illustrative estimate, not a quote.
+- [ ] Recalculate in AWS Pricing Calculator for the chosen region, task count, storage, data transfer, backup retention and availability-zone design before presenting a final operational budget.
 
-### 5. AWS cost estimate
-- [ ] Recheck EC2, EBS, RDS, Fargate, ALB, NAT and public IPv4 prices in AWS Pricing Calculator / official AWS pricing pages for the selected region and date.
-- [ ] Record assumptions, region, hours/month, data transfer, backups, taxes and exclusions.
-- [ ] Keep the current approximate comparison clearly labelled as an estimate until verified.
-
-### 6. Documentation and team sign-off
-- [ ] Confirm official team names and ownership with all members; reconcile `README.md`, `docs/design/ownership.md` and the final report.
-- [ ] Review ADR status against the implementation, including broker delivery guarantees, deduplication and the lack of a transactional outbox if still applicable.
-- [ ] Re-run CI after documentation changes and use the resulting artifact for final coverage/test counts.
-- [ ] Produce the final report PDF (maximum 15 pages) from verified evidence.
-- [ ] Record the 8-minute demo: successful bill payment, failed/refunded payment, and CI/deployment demonstration.
-- [ ] Create and push the `final` tag only after PRs are merged, all required workflows pass, and the report/demo are approved.
+### 4. Final packaging and team approval
+- [ ] Generate and review the final PDF against the course page limit and rubric.
+- [ ] Record the required demo (successful payment, failed/refunded or UNKNOWN case, and CI/deployment evidence).
+- [ ] Obtain team approval of the role/contribution record and report.
+- [ ] Create/push the final tag only after the load test, deployment decision, PDF and demo are signed off.
 
 ## Known limitations to disclose
 
-- The current API trusts `X-Actor`; authentication/authorization is incomplete. Do not present the system as production-ready for real funds.
-- Payments routes are not consistently versioned under `/api/v1`.
-- Module-boundary violations/read-only SQL exceptions are documented in the architecture notes.
-- A skipped deploy job is not a successful deployment.
-- A passing local build or successful CI build does not prove the load target or the RabbitMQ consumer business effects.
+- Authentication/authorization is incomplete: `X-Actor` is trusted and catalog admin authorization is not consistently enforced. The system is not production-ready for real money.
+- Payment routes are not consistently versioned under `/api/v1`.
+- Module-boundary violations and read-only cross-module SQL exceptions remain documented in the architecture report.
+- NFR-02 has not passed; the historical measurements are 16.4–16.5 payments/sec with zero COMPLETED payments.
+- Deployment/rollback on the team's actual self-hosted environment has not been evidenced in the inspected GitHub runs.
 
 ## Evidence links
 
 - [Repository](https://github.com/AlaaKhalaf993/PayLink)
-- [PR #86 — Biller pattern note](https://github.com/AlaaKhalaf993/PayLink/pull/86)
-- [PR #88 — TDD evidence](https://github.com/AlaaKhalaf993/PayLink/pull/88)
-- [PR #90 — ElectroCo 12-second delay test](https://github.com/AlaaKhalaf993/PayLink/pull/90)
-- [GitHub Actions](https://github.com/AlaaKhalaf993/PayLink/actions)
-- [Load-test workflow](https://github.com/AlaaKhalaf993/PayLink/actions/workflows/load.yml)
+- [PR #99 — RabbitMQ JSON/smoke fix](https://github.com/AlaaKhalaf993/PayLink/pull/99)
+- [PR #100 — final report and roles](https://github.com/AlaaKhalaf993/PayLink/pull/100)
+- [PR #101 — performance correction](https://github.com/AlaaKhalaf993/PayLink/pull/101)
+- [CI run #441](https://github.com/AlaaKhalaf993/PayLink/actions/runs/50411326005)
+- [PR #100 CI run #447](https://github.com/AlaaKhalaf993/PayLink/actions/runs/50412063769)
+- [PR #100 end-to-end run #107](https://github.com/AlaaKhalaf993/PayLink/actions/runs/50412063847)
+- [NFR-02 workflow](https://github.com/AlaaKhalaf993/PayLink/actions/workflows/load.yml)

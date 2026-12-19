@@ -56,17 +56,13 @@ The generator can also be run on its own against any environment, without Docker
 
 ## Results
 
-| Metric | Target | Measured |
-|---|---|---|
-| Payments sent | 6000 | |
-| Reached COMPLETED | at least 5700 | |
-| Throughput | 100 per second | |
-| p50 latency | not specified | |
-| p95 latency | not specified | |
-| p99 latency | not specified | |
+| Run | Payments sent | COMPLETED | Other outcomes | Throughput | p50 / p95 / p99 |
+|---|---:|---:|---|---:|---|
+| Baseline, run #503897 | 6,000 | 0 | 6,000 timeouts | 16.4/s | 29,999 / 30,000 / 30,000 ms |
+| Pool-size experiment, run #504101 | 6,000 | 0 | 573 HTTP 500 NO_STATUS; 5,427 timeouts | 16.5/s | 29,999 / 30,000 / 30,001 ms |
+| Corrective code, PR #101 | not measured | not measured | fresh NFR-02 run required | not measured | not measured |
 
-The row values come from the generator's own output, pasted unchanged. A run that misses the
-target is recorded as a miss, with the reason from the outcomes table.
+The first two rows are historical failed experiments, not acceptance results. Run #504101 took 362.54 seconds and reported Hikari at 30 active connections with 200 waiting; the fixture also used an invalid ElectroCo meter and burst-grouped requests. PR #101 corrects the meter to M-1, distributes requests round-robin over 200 wallets, disables Open EntityManager in View and disables SQL logging by default. Its CI verification passed on retry (attempt 2) on 2026-12-19, but that is not a performance measurement. A fresh manual NFR-02 run against the exact PR #101 head is still required. NFR-02 remains **NOT MET** until that run reaches the stated threshold.
 
 ## Why the load test seeds its own customers
 

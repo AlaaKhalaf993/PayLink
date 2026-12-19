@@ -1,5 +1,12 @@
 # Prompt Log
 
+## Attribution and verdict conventions
+
+The **Author** column identifies the teammate who supplied the prompt or recorded that interaction; it is not automatically the GitHub commit author. For implementation authorship, use the repository's commit metadata and the cross-reference in [team-contribution-audit.md](team-contribution-audit.md). A merge commit records the person who merged the PR and must not be counted as the original feature author.
+
+Verdict labels are preserved as recorded. `Accepted`, `Fixed`, and `Rejected` describe a disposition; `Applied`, `Wrong`, `Deferred`, and incomplete labels are not silently converted into those categories when the source row does not establish the final disposition.
+
+
 Rules from the brief:
 
 - Log every AI prompt, honestly. Rejected or fixed answers earn marks when the reason is explained.

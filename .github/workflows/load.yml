@@ -11,7 +11,7 @@ on:
         default: "60"
       accounts:
         description: Load-test customers to spread the payments over
-        default: "200"
+        default: "1200"
 
 jobs:
   load-test:

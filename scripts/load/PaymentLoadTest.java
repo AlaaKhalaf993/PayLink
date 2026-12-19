@@ -23,7 +23,7 @@ public class PaymentLoadTest {
     String baseUrl = args.length > 0 ? args[0] : "http://localhost:8081";
     int rps = args.length > 1 ? Integer.parseInt(args[1]) : 100;
     int seconds = args.length > 2 ? Integer.parseInt(args[2]) : 60;
-    int accounts = args.length > 3 ? Integer.parseInt(args[3]) : 200;
+    int accounts = args.length > 3 ? Integer.parseInt(args[3]) : 1200;
 
     int total = rps * seconds;
 

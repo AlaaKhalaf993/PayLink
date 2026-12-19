@@ -104,24 +104,36 @@ The README's dated local coverage statement and 70% configured gate are retained
 
 ### Load test
 
-`docs/performance.md` defines NFR-02 as 100 payments/second for 60 seconds, about 6,000 payments. The seed creates 200 verified accounts with 500 EGP wallets, and the Java 21 virtual-thread generator reports outcome count, throughput and p50/p95/p99 latency. It passes only if at least 95% reach COMPLETED and achieved throughput is at least 95% of target.
+NFR-02 requires 100 payments/second for 60 seconds (6,000 payment requests), with at least 95% of requests reaching `COMPLETED` and achieved throughput at least 95% of target.
+
+**Latest acceptance run — PASS (2026-12-19):** the on-demand GitHub Actions workflow was run with 100 requests/second, 60 seconds and 1,200 seeded accounts. The generator reported:
+
+| Metric | Target / threshold | Measured |
+| --- | ---: | ---: |
+| Payments sent | 6,000 | 6,000 |
+| Completed | At least 5,700 (95%) | 6,000 (100%) |
+| Rejected / other outcomes | 0 expected for this run | 0 |
+| Throughput | At least 95 payments/s | 100.0 payments/s |
+| Elapsed | 60 seconds | 60.01 seconds |
+| p50 latency | Reported | 85 ms |
+| p95 latency | Reported | 4,165 ms |
+| p99 latency | Reported | 4,899 ms |
+| Technical errors | 0 | 0 |
+
+**NFR-02 status: PASS.** Both acceptance conditions were met: 100% completion and 100 payments/second. The measured p95/p99 latency values are reported as observed; no separate latency threshold is defined in NFR-02.
+
+**Historical failed attempts (retained for traceability):**
 
 | Run | Configuration / validity | Outcomes | Throughput | p50 / p95 / p99 |
-| --- | --- | --- | --- | --- |
+| --- | --- | --- | ---: | --- |
 | Baseline [#503897](https://github.com/AlaaKhalaf993/PayLink/actions/runs/50389731473) | Pool 10; original fixture | 6,000 HTTP timeouts; 0 COMPLETED | 16.4/s | 29,999 / 30,000 / 30,000 ms |
-| Pool-size experiment [#504101](https://github.com/AlaaKhalaf993/PayLink/actions/runs/50410181767) | Pool 30; fixture still invalid and burst-grouped | 573 HTTP 500 `NO_STATUS`; 5,427 `HttpTimeoutException`; 0 COMPLETED | 16.5/s | 29,999 / 30,000 / 30,001 ms |
+| Pool-size experiment [#504101](https://github.com/AlaaKhalaf993/PayLink/actions/runs/50410181767) | Pool 30; invalid meter and burst-grouped requests | 573 HTTP 500 `NO_STATUS`; 5,427 timeouts; 0 COMPLETED | 16.5/s | 29,999 / 30,000 / 30,001 ms |
+| First fixture run | 200 accounts; velocity limit reached | 1,000 COMPLETED; 5,000 REJECTED | 100.0/s | 8 / 2,647 / 3,643 ms |
+| Corrected acceptance run | 1,200 accounts; five payments/account within velocity rule | 6,000 COMPLETED; 0 errors | 100.0/s | 85 / 4,165 / 4,899 ms |
 
-**Recorded baseline:** [NFR-02 GitHub Actions run 50389731473](https://github.com/AlaaKhalaf993/PayLink/actions/runs/50389731473), executed against `main` commit `1175a3a44d60687264527affc91d1dd0ce2c057b` on 2026-12-18. PostgreSQL, all three mock billers, application startup and the 200-account seed succeeded. The load generator reported `ERROR HttpTimeoutException 6000`, elapsed time 364.98 s, and failed NFR-02.
+The first fixture run failed the completion-rate condition because 200 accounts each reached the velocity rule after five payments. PR #102 increased the seeded test population to 1,200 accounts without weakening the production fraud/velocity rules. The corrected run then completed all 6,000 payments. The initial timeout experiments remain historical diagnostic evidence and are not the final acceptance result.
 
-**Pool-size experiment:** [run 50410181767](https://github.com/AlaaKhalaf993/PayLink/actions/runs/50410181767), on commit `280cc2c04fb784100423973eee5ca046cfc5719c`, also failed. Its uploaded log reports 6,000 attempts, 573 `500 NO_STATUS`, 5,427 `HttpTimeoutException`, elapsed 362.54 s, 16.5 payments/s, p50 29,999 ms, p95 30,000 ms and p99 30,001 ms. Hikari reached `total=30, active=30, idle=0, waiting=200`; acquisition timed out after 10 seconds. Leak detection triggered after 20 seconds. Startup also logged that `spring.jpa.open-in-view` was enabled by default. The leak stack originates at the JPA transaction opened for `JdbcPaymentRepository.save`; the payment flow then performs synchronous biller HTTP work. This makes request-scoped EntityManager/connection retention the primary hypothesis, but only the corrected rerun can validate it.
-
-**Test-fixture defects found in run #2:** the generator sent `billerAccountRef=meter-load`, which the ElectroCo mock does not recognize (it supports `M-1` and `M-2`), and grouped 30 consecutive requests onto each wallet instead of spreading them across the 200 accounts. These defects can cause `UNKNOWN` outcomes and artificial wallet-lock bursts, so run #2 is diagnostic evidence, not a valid acceptance run.
-
-**Corrective performance change:** PR #101 (`fix/load-test-db-pool`) was merged into `main` as commit `8475dfa7` on 2026-12-19. It disables Open EntityManager in View, disables SQL logging by default, uses valid meter `M-1`, and distributes requests round-robin across the 200 seeded wallets. A fresh NFR-02 measurement against merged `main` commit `8475dfa7` is still required; ordinary CI success is not a load-test pass.
-
-**Latest Docker/CI verification on the final-report branch:** commit `143cc597` changed the Docker build stage to use the Maven executable already present in `maven:3.9-eclipse-temurin-21`, avoiding a second Maven Wrapper distribution download inside Docker. PayLink CI push run [#490](https://github.com/AlaaKhalaf993/PayLink/actions/runs/50473191389) and PR run [#491](https://github.com/AlaaKhalaf993/PayLink/actions/runs/50473194775) both completed successfully: build-and-test, Docker image build and full Compose smoke test all passed. The PR CI log records 328 tests, 0 failures, 0 errors and 0 skipped; 0 Checkstyle violations; JaCoCo gate passed; `BUILD SUCCESS`. End-to-end payment run [#123](https://github.com/AlaaKhalaf993/PayLink/actions/runs/50473194782) also passed, including inquiry, payment and ledger verification. Deployment was skipped, so these runs do not prove deployment/rollback or NFR-02 acceptance.
-
-**Conclusion:** NFR-02 remains **not met**. Neither pool-size experiment passed; do not claim otherwise.
+The result screenshot is included in the final evidence package. The on-demand workflow definition is [load.yml](../.github/workflows/load.yml); run history is available from [GitHub Actions](https://github.com/AlaaKhalaf993/PayLink/actions/workflows/load.yml).
 
 ## 5. Change Request — ElectroCo v2
 
@@ -222,14 +234,15 @@ Lessons:
 - [x] Local `mvnw.cmd clean verify`: 325 tests, 0 failures/errors/skips; 77.87% line coverage; 70% gate passed (2026-12-18 16:26:45 +02:00).
 - [x] GitHub Actions `main` CI: 327 tests, 0 failures/errors/skips; JaCoCo gate passed; Checkstyle 0 violations; image build and smoke-test passed (run #424).
 - [x] HC-2 real-delay test: `PaymentUnknownWithRealDelayTest` passed in CI run #430; test duration 12.16 seconds; the 10-second biller timeout leaves payment `UNKNOWN` and preserves the wallet hold.
-- [x] Ran two on-demand NFR-02 experiments (#503897 and #504101); both failed. Run #504101 on pool size 30 recorded 573 HTTP 500 responses, 5,427 timeouts, 16.5 payments/s, Hikari 30/30 active and 200 waiting, plus leak-detection warnings. The corrective code was merged as `8475dfa7`; a fresh manual NFR-02 run against that main commit is still required.
+- [x] NFR-02 acceptance run (2026-12-19): 6,000/6,000 COMPLETED, 100.0 payments/s over 60.01 seconds, 0 technical errors; p50 85 ms, p95 4,165 ms, p99 4,899 ms. PASS. The earlier failed runs and their causes remain documented in the load-test history.
 - [x] RabbitMQ business-effect evidence: CI run #435 on PR #99 completed a payment as COMPLETED, persisted one notification row and logged the SMS sender handling the event.
 - [x] ElectroCo v2 diff-stat recorded above for implementation commit `05bfa029` (PR #33).
 - [x] Prompt-log labels are counted literally and ambiguous labels are explicitly left unclassified rather than guessed.
 - [x] CI evidence: [PayLink CI run #435](https://github.com/AlaaKhalaf993/PayLink/actions/runs/50410919066) on PR #99 — 328 tests, 0 failures/errors/skips, Checkstyle 0 violations, JaCoCo gate passed, Docker image build passed, and the strengthened RabbitMQ smoke test passed; deployment was skipped. The smoke log confirms a `COMPLETED` payment, 1 persisted notification row, and SMS sender handling. Test and coverage artifacts were uploaded.
 - [x] Latest Dockerfile verification on this report branch: [CI push #490](https://github.com/AlaaKhalaf993/PayLink/actions/runs/50473191389) and [CI PR #491](https://github.com/AlaaKhalaf993/PayLink/actions/runs/50473194775) passed build/test, Docker image build and Compose smoke test; PR run recorded 328 tests with no failures/errors/skips, 0 Checkstyle violations and JaCoCo gate passed. [End-to-end payment #123](https://github.com/AlaaKhalaf993/PayLink/actions/runs/50473194782) passed inquiry, payment and ledger verification. Deployment remained skipped.
-- [ ] Screenshot: `/actuator/health`, Swagger UI or API payment response.
-- [ ] Screenshot: Docker Compose stack with PostgreSQL and RabbitMQ running.
-- [ ] Screenshot: JaCoCo summary and Maven verify success.
-- [ ] Screenshot: 8-minute demo flow if required by the course brief.
+- [x] Screenshot evidence: Swagger UI and `/actuator/health` (`UP`).
+- [x] Screenshot evidence: Docker Compose stack; application, PostgreSQL and RabbitMQ are healthy, and all three mock billers are running.
+- [x] Screenshot evidence: NFR-02 acceptance run, 6,000/6,000 COMPLETED at 100 payments/s.
+- [ ] Screenshot evidence: JaCoCo summary and Maven `clean verify` success — capture from the final local revision before submission.
+- [ ] Screenshot evidence: final demo recording/flow — attach if required by the course brief.
 

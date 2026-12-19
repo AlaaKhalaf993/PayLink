@@ -13,13 +13,13 @@ This checklist separates repository/CI evidence from performance acceptance and 
 - [x] HC-2 test proves that a real 12-second ElectroCo response exceeds the production 10-second timeout, leaves the payment UNKNOWN and preserves the hold.
 - [x] RabbitMQ business-effect smoke test passed on PR #99: CI run #435 asserted a COMPLETED payment and one persisted notification, with the SMS sender handling the event. This is stronger evidence than queue existence alone.
 - [x] PR #100 report branch CI #447 passed; end-to-end payment run #107 passed. PR #100 is still open/draft at this snapshot.
-- [x] PR #101 corrective performance branch CI run #441 passed on retry/attempt 2 on 2026-12-19. The run validates build/tests/image/smoke, not the NFR-02 load target. PR #101 is still open/draft at this snapshot.
+- [x] PR #101 performance correction was merged into `main` as `8475dfa7`; CI run #441 passed on retry/attempt 2 on 2026-12-19. The run validates build/tests/image/smoke, not the NFR-02 load target.
 - [x] Historical local verification recorded 325 tests / 67 suites, 0 failures/errors/skips and 77.87% line coverage; configured JaCoCo minimum is 70%. The newer CI evidence on PR #99 recorded 328 tests, 0 failures/errors/skips, Checkstyle 0 violations and JaCoCo gate passed. Use the exact workflow artifact for any final percentage claim.
 
 ## Still open — required before final submission
 
 ### 1. NFR-02 performance acceptance
-- [ ] Run `.github/workflows/load.yml` against the exact corrected PR #101 head: 100 payments/sec for 60 seconds, 200 accounts.
+- [ ] Run `.github/workflows/load.yml` against merged `main` commit `8475dfa7`: 100 payments/sec for 60 seconds, 200 accounts.
 - [ ] Save the workflow URL and raw artifact; record sent/completed counts, throughput and p50/p95/p99 in `docs/performance.md`.
 - [ ] Do not mark NFR-02 PASS unless at least 5,700 of 6,000 payments complete and throughput meets the workflow's acceptance threshold.
 

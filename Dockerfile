@@ -3,15 +3,12 @@ FROM maven:3.9-eclipse-temurin-21 AS build
 
 WORKDIR /app
 
-COPY .mvn/ .mvn/
-COPY mvnw pom.xml ./
-
-RUN chmod +x mvnw
+COPY pom.xml ./
 
 COPY src ./src
 
 # Tests already run in CI; build the jar only
-RUN ./mvnw -B clean package -DskipTests -Dcheckstyle.skip=true
+RUN mvn -B clean package -DskipTests -Dcheckstyle.skip=true
 
 # Runtime stage
 FROM eclipse-temurin:21-jre

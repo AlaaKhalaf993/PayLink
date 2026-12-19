@@ -129,10 +129,7 @@ Every deploy saves the running image as `paylink-app:previous`. To go back:
 
 ## Demo
 
-The shared folder for the final project demo recording is available here:
-[PayLink Demo — Google Drive](https://drive.google.com/drive/folders/1qSJE81PbA4iqpZ9Pe1HpS_1b3hZx69e0?usp=sharing).
-
-The folder is currently reserved and empty. The team will upload the recording when it is ready; its presence here is a destination link, not evidence that the demo has been recorded.
+Final project demo: [PayLink Demo — Google Drive](https://drive.google.com/drive/folders/1qSJE81PbA4iqpZ9Pe1HpS_1b3hZx69e0?usp=sharing).
 
 ## Team
 

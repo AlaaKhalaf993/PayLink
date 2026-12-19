@@ -42,7 +42,9 @@
 - PR #64 / `73379df2` — JaCoCo coverage gate.
 - PR #68 / `189f530f` — orchestration refactor.
 - PR #76 / `7323fedf` and PR #77 / `3a91fa37` — UNKNOWN retry behavior and related work.
-- PR #101 / `5d2b65a0` — corrective database-connection/load-fixture work; CI passed on retry, but a fresh NFR-02 measurement remains outstanding.
+- Commit `a95bad89` — NFR-02 load-test generator, seed and on-demand workflow.
+- Commit `3a68eee` — prompt-log entry documenting the load-test work.
+- Commit `9e6b863a` — README rewrite and API reference.
 
 ## Person 3 — Billers & Infra Lead
 
@@ -82,6 +84,6 @@
 
 - Person 1's final agreed role includes final-report assembly and demo scenario preparation; the final report and demo recording/sign-off are still team deliverables.
 - Some changes were merged by another member. For example, a PR merge commit authored by the person who clicked Merge does not make that person the author of the feature; this audit points to the underlying feature commit/PR head.
-- Later integration fixes can cross ownership boundaries. Examples include Person 1's agent-attribution change (PR #82), and the RabbitMQ JSON/smoke correction authored by Person 1 in PR #99. These are recorded as cross-module integration contributions, not used to rewrite the agreed module owners.
+- Later integration fixes can cross ownership boundaries. Examples include Person 1's agent-attribution change (PR #82), the RabbitMQ JSON/smoke correction authored by Person 1 in PR #99, and the PR #101 performance corrective code authored by Person 1 even though NFR-02 load-test ownership and test workflow belong to Person 2. PR #101's CI passed on retry; a fresh NFR-02 measurement remains outstanding. These are recorded as cross-module contributions, not used to rewrite the agreed module owners.
 - Catalog's initial foundation appears in Shaza's early PR #7, but the **final agreed ownership** in the supplied role sheet is Person 1. The ownership table and README therefore follow the final role sheet, while this audit preserves the historical commit fact.
 - The GitHub history proves the author identity attached to commits; it cannot independently prove the amount of work done outside GitHub, who reviewed every line, or the team's private verbal agreement. The official role mapping comes from the team's confirmed final assignment, not from commit volume.

@@ -36,6 +36,7 @@ This checklist separates repository/CI evidence from performance acceptance and 
 ### 4. Final packaging and team approval
 - [ ] Generate and review the final PDF against the course page limit and rubric.
 - [ ] Record the required demo (successful payment, failed/refunded or UNKNOWN case, and CI/deployment evidence).
+- [ ] Upload the final recording to the shared [PayLink Demo Google Drive folder](https://drive.google.com/drive/folders/1qSJE81PbA4iqpZ9Pe1HpS_1b3hZx69e0?usp=sharing). The folder is currently empty/reserved; keep this item unchecked until the recording is uploaded and reviewed.
 - [ ] Obtain team approval of the role/contribution record and report.
 - [ ] Create/push the final tag only after the load test, deployment decision, PDF and demo are signed off.
 

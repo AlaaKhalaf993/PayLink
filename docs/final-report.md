@@ -154,9 +154,9 @@ The measured NFR-02 result is documented in [performance.md](performance.md), an
 
 ![NFR-02 load test](evidence/actions-load-test.jpeg)
 
-### Deployment and API evidence
+### Deployment verification and API evidence
 
-The following screenshots document the running Docker Compose environment, application health and available API surface.
+The service was deployed with Docker Compose and verified through its health endpoint and Swagger UI. The following screenshots document the running environment, application health and available API surface.
 
 ![Actuator health](evidence/actuator-health.jpeg)
 
@@ -282,45 +282,8 @@ Lessons:
 - [x] Screenshot evidence: NFR-02 acceptance run, 6,000/6,000 COMPLETED at 100 payments/s.
 - [x] JaCoCo summary evidence: 75% instruction, 65% branch and approximately 77.8% line coverage; configured 70% line-coverage gate passed. A derived summary graphic is included; the original screenshot was supplied in chat.
 - [x] Final local Maven verification (2026-12-19): `BUILD SUCCESS`, 328 tests, 0 failures/errors/skips and 0 Checkstyle violations. The Maven console screenshot was supplied during final evidence review; retain it alongside this report if separate image files are required.
-- [ ] Screenshot evidence: final demo recording/flow — attach if required by the course brief.
 
 
 ## Final local verification (2026-12-19)
 
 The final local `mvnw clean verify` run completed with **BUILD SUCCESS** in 1 minute 25 seconds. Maven reported **328 tests run, 0 failures, 0 errors and 0 skipped**. Checkstyle reported **0 violations**. JaCoCo analyzed 217 classes for the report and 206 classes for the configured check; **all coverage checks were met**. The JaCoCo summary graphic above transcribes the supplied screenshot values. It shows 75% instruction coverage, 65% branch coverage and approximately 77.8% line coverage; the configured 70% line-coverage gate passed.
-
-## 5. Detailed Testing, Performance and Deployment Evidence
-
-The following subsection incorporates the complete content of `docs/report-testing-section.md` into the final report. The standalone source file is retained for traceability.
-
-#### Testing and coverage
-
-The backend is covered by an automated test suite that runs as part of the Maven build. The final local `mvn clean verify` completed with `BUILD SUCCESS`: 328 tests executed with 0 failures, 0 errors and 0 skipped, and Checkstyle reported 0 violations.
-
-![Automated test results](evidence/maven-tests-results.jpeg)
-
-![Maven verify BUILD SUCCESS](evidence/maven-verify-success.jpeg)
-
-JaCoCo enforces the coverage gate at bundle level with a configured minimum of 70% line coverage. The final build reached 75% instruction coverage and 65% branch coverage, and all configured coverage checks were met.
-
-![JaCoCo coverage summary](evidence/jacoco-coverage.jpeg)
-
-#### Performance verification
-
-The NFR-02 requirement is verified by a load test that runs in GitHub Actions through `load.yml`. The final run submitted 6,000 payments at a target of 100 payments per second across 1,200 accounts. All 6,000 payments completed, throughput held at 100.0 payments per second for 60.01 seconds, and no technical errors were recorded. Latency was p50 85 ms, p95 4,165 ms and p99 4,899 ms.
-
-![NFR-02 load test](evidence/actions-load-test.jpeg)
-
-#### Deployment verification
-
-The service was deployed with Docker Compose and verified through its health endpoint and the Swagger UI.
-
-![Actuator health](evidence/actuator-health.jpeg)
-
-![Docker Compose services](evidence/docker-compose-ps.jpeg)
-
-![Swagger UI](evidence/swagger-api.jpeg)
-
-An end-to-end payment was executed through `POST /api/payments` against the running stack and returned a successful response.
-
-> **Payment success evidence:** The source section referenced `swagger-payment-success.jpeg`, but that screenshot is not present in `docs/evidence/`. The successful payment is therefore evidenced by the passing end-to-end payment workflow rather than a broken image link.

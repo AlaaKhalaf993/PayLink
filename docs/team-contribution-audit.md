@@ -77,7 +77,10 @@
 - PR #34 / `a9477687` and PR #37 / `636e785e` — reconciliation entities, service and reports.
 - PR #51 / `245895f3` — ADRs, class diagram and Phase 2 prompt log.
 - PR #69 / `eb79db6e` — broker topology and message shapes.
-- PR #81 / `2a3c934b`, PR #83 / `24fe99f7`, PR #94 / `ebeafb8e` — broker consumers, publisher/reconciliation endpoints and end-to-end event proof.
+- Commit `08e78902` — RabbitMQ topology and payment/settlement consumers.
+- Commit `126e324b` — fees payment-event queue and consumer.
+- Commit `dfde9984` — reconciliation endpoints, broker publisher and real contacts port.
+- Commit `ebeafb8e` — end-to-end event-path smoke-test proof.
 - PR #91 / `0f17656c` — ownership and ADR status alignment.
 
 ## Shared work and attribution caveats

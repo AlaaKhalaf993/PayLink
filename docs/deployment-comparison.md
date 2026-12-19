@@ -33,9 +33,7 @@ step if the team can maintain the server.
 
 ## Cost estimate (AWS, us-east-1)
 
-Provider: AWS, because its prices are published and can be compared. Prices were read on
-2026-12-18, Linux, 730 hours a month, on-demand, USD. Check the AWS Pricing Calculator before
-a real decision.
+Provider: AWS. This is an illustrative, single-region estimate for **US East (N. Virginia), us-east-1**, Linux, 730 hours/month, on-demand, USD, using 20 GB storage and one small always-on environment. It is not a quote and is not a capacity recommendation. Recalculate the complete design in the [AWS Pricing Calculator](https://calculator.aws/#/estimate) before submission or deployment. Pricing pages are dynamic and the estimate snapshot is dated 2026-12-19.
 
 Sizing assumption: 100,000 payments a month is about 3,300 a day and about 2.3 a minute. This is
 a monthly average. NFR-02 (100 payments a second for one minute) is a peak, and this estimate
@@ -44,19 +42,14 @@ does not claim that either configuration meets it; that is measured by the load 
 
 | Item | VM (EC2) | Managed containers |
 |---|---|---|
-| Compute | t3.small, 2 vCPU, 2 GB: $15.18 | Fargate, 2 tasks of 0.5 vCPU and 1 GB: $36.04 |
+| Compute | t3.small, 2 vCPU, 2 GB at $0.0209/h: about $15.26 | Fargate, 2 always-on tasks of 0.5 vCPU and 1 GB: about $36.04 |
 | Storage | EBS 20 GB gp3: $1.60 | RDS PostgreSQL db.t4g.micro $11.68 + 20 GB gp3 $2.30 |
 | Load balancer | none | ALB $16.43 + about 1 LCU $5.84 |
 | Public IPv4 ($0.005/h each) | 1 address: $3.65 | ALB in 2 zones: $7.30; NAT gateway: $3.65 |
 | NAT gateway | none | $32.85 + about 10 GB processed $0.45 |
-| **Total per month** | **about $20** | **about $117** |
+| **Indicative total per month** | **about $20.51** | **about $116.54** |
 
-Prices used: t3.small $0.0208/h; Fargate $0.04048 per vCPU-hour and $0.004445 per GB-hour;
-ALB $0.0225/h plus $0.008 per LCU-hour; NAT gateway $0.045/h plus $0.045/GB; public IPv4
-$0.005/h; RDS db.t4g.micro $0.016/h; RDS gp3 $0.115/GB-month; EBS gp3 $0.08/GB-month.
-Sources: aws.amazon.com pricing pages for VPC (NAT gateway, public IPv4), Elastic Load
-Balancing and Fargate. The t3.small, RDS and EBS prices come from secondary sources or from
-memory and should be confirmed in the calculator.
+Rate assumptions and source checks (US East, on-demand): t3.small $0.0209/h; Fargate $0.04048 per vCPU-hour and $0.004445 per GB-hour; ALB $0.0225/h plus $0.008 per LCU-hour; NAT gateway $0.045/h plus $0.045/GB; public IPv4 $0.005/h; EBS gp3 $0.08/GB-month. The RDS db.t4g.micro $0.016/h and RDS gp3 $0.115/GB-month figures remain provisional and must be confirmed in the AWS Pricing Calculator for the selected PostgreSQL version, storage and Single-AZ setting. The table assumes 1 LCU for the ALB, 10 GB/month NAT processing, one NAT gateway, two public IPv4 addresses for the ALB and one for NAT, no Multi-AZ, and no extra backup retention.
 
 What the numbers show:
 
